@@ -88,13 +88,8 @@ async function speakWithSynthesis(
   }
   await ensureVoicesLoaded();
 
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    /* ignore */
-  }
-
   // Chrome: NEVER pause() before speak — leaves engine stuck silent.
+  // Only cancel if nothing important is mid-flight from us.
   try {
     if (window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
@@ -105,6 +100,12 @@ async function speakWithSynthesis(
 
   if (isLikelyIOS()) {
     await new Promise((r) => window.setTimeout(r, 40));
+  }
+
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    /* ignore */
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -177,6 +178,10 @@ async function playMp3(
   signal?: AbortSignal,
 ): Promise<void> {
   unlockMediaSync();
+  // iOS/Android: warm HTMLAudio inside the same gesture chain
+  if (isTouchMobile() || isLikelyIOS()) {
+    await unlockAllMediaPlayback().catch(() => undefined);
+  }
 
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {

@@ -3,13 +3,17 @@
 import { Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { MicButton } from "@/components/MicButton";
-import { unlockMediaSync } from "@/lib/mobileMedia";
+import {
+  isLikelyIOS,
+  isTouchMobile,
+  unlockAllMediaPlayback,
+  unlockMediaSync,
+} from "@/lib/mobileMedia";
 
 type Props = {
   onListen: () => void;
   listenDisabled?: boolean;
   listenLabel?: string;
-  /** Optional second sample (e.g. full sentence) */
   onListenSentence?: () => void;
   listenSentenceLabel?: string;
   samplePlaying?: boolean;
@@ -42,9 +46,12 @@ export function PlayBottomDock({
   onManualPass,
   onManualFail,
 }: Props) {
-  /** Sync unlock only — never await/cancel speech before sample starts. */
   const withUnlock = (fn: () => void) => () => {
     unlockMediaSync();
+    if (isTouchMobile() || isLikelyIOS()) {
+      // Fire-and-forget HTMLAudio unlock; does not cancel TTS
+      void unlockAllMediaPlayback().catch(() => undefined);
+    }
     fn();
   };
 

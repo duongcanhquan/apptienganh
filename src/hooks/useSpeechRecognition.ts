@@ -213,24 +213,22 @@ export function useSpeechRecognition(options: Options = {}) {
     unlockMediaSync();
     if (shouldAvoidParallelMicCapture()) {
       void unlockAllMediaPlayback().catch(() => undefined);
-      begin();
+      // Let any prior MediaStream fully release before Web Speech grabs the mic
+      window.setTimeout(begin, 60);
       return;
     }
 
-    // Desktop: optional permission warm-up before SpeechRecognition
+    // Desktop: permission warm-up, then short gap so the track is free
     if (navigator.mediaDevices?.getUserMedia) {
       void navigator.mediaDevices
         .getUserMedia({ audio: true, video: false })
         .then((stream) => {
           stream.getTracks().forEach((t) => t.stop());
-          begin();
+          window.setTimeout(begin, 80);
         })
         .catch(() => {
-          setError(
-            "Không mở được Micro. Hãy cho phép quyền mic rồi bấm lại, hoặc dùng Tự chấm dự phòng.",
-          );
-          bumpFailure("not-allowed");
-          setForceManual(true);
+          // Still try SpeechRecognition — some browsers grant mic only via it
+          begin();
         });
       return;
     }

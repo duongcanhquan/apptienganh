@@ -38,16 +38,19 @@ let unlocked = false;
 
 function resumeAnyAudioContext(): void {
   try {
+    const w = window as unknown as { __sqAudioCtx?: AudioContext };
+    if (w.__sqAudioCtx && w.__sqAudioCtx.state === "suspended") {
+      void w.__sqAudioCtx.resume();
+      return;
+    }
     const AC =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
     if (!AC) return;
-    // Prefer shared context if already created by SFX / mic level
-    const w = window as unknown as { __sqAudioCtx?: AudioContext };
-    if (w.__sqAudioCtx && w.__sqAudioCtx.state === "suspended") {
-      void w.__sqAudioCtx.resume();
-    }
+    const ctx = new AC();
+    w.__sqAudioCtx = ctx;
+    if (ctx.state === "suspended") void ctx.resume();
   } catch {
     /* ignore */
   }
@@ -63,9 +66,9 @@ export function unlockMediaSync(): void {
 }
 
 /**
- * Must run inside a user gesture (tap Bắt đầu / Nghe mẫu / Mic).
- * Unlocks AudioContext + HTMLAudio. Avoid speechSynthesis silent-speak on desktop
- * (cancel races kill the real sample).
+ * Full unlock inside a user gesture.
+ * ONLY AudioContext + HTMLAudio — never speechSynthesis.cancel()
+ * (delayed cancel was silencing real sample/TTS on phones).
  */
 export async function unlockAllMediaPlayback(): Promise<void> {
   if (typeof window === "undefined") return;
@@ -74,11 +77,9 @@ export async function unlockAllMediaPlayback(): Promise<void> {
     const { resumeSharedAudioContext, getSharedAudioContext } = await import(
       "@/lib/performanceAndHardware"
     );
-    const ctx = await resumeSharedAudioContext();
+    const ctx = (await resumeSharedAudioContext()) || getSharedAudioContext();
     if (ctx) {
       (window as unknown as { __sqAudioCtx?: AudioContext }).__sqAudioCtx = ctx;
-    } else {
-      getSharedAudioContext();
     }
   } catch {
     resumeAnyAudioContext();
@@ -95,29 +96,6 @@ export async function unlockAllMediaPlayback(): Promise<void> {
     audio.load();
   } catch {
     /* ignore */
-  }
-
-  // Phones only — desktop cancel races silence real samples
-  if (isTouchMobile() || isLikelyIOS()) {
-    try {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(" ");
-        u.volume = 0;
-        u.rate = 1;
-        u.lang = "en-US";
-        window.speechSynthesis.speak(u);
-        window.setTimeout(() => {
-          try {
-            window.speechSynthesis.cancel();
-          } catch {
-            /* ignore */
-          }
-        }, 80);
-      }
-    } catch {
-      /* ignore */
-    }
   }
 
   unlocked = true;
