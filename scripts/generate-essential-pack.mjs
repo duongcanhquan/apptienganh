@@ -555,21 +555,47 @@ function tipFor(word, stressIndex, syllables) {
   return `Focus on ${word} — Nhấn âm ${stressIndex + 1}/${syllables.length}.`;
 }
 
-function sentenceFor(word, meaning) {
-  const templates = [
-    [
-      `I often use the word "${word}" when I talk about ${meaning} in daily life.`,
-      `Tôi thường dùng từ "${word}" khi nói về ${meaning} trong đời sống hằng ngày.`,
+function sentenceFor(word, meaning, topic = "general") {
+  const gloss = meaning || word;
+  // English samples must never embed Vietnamese glosses.
+  const byTopic = {
+    hospitality: [
+      `Hotel staff often use the word ${word} when they welcome guests, explain services politely, and make every visitor feel comfortable.`,
+      `Nhân viên khách sạn thường dùng từ “${word}” (${gloss}) khi chào đón khách, giải thích dịch vụ lịch sự và khiến mọi vị khách cảm thấy thoải mái.`,
     ],
+    campus: [
+      `At college, students practice saying ${word} clearly so they can join classroom discussions and group presentations with more confidence.`,
+      `Ở trường, sinh viên luyện phát âm “${word}” (${gloss}) rõ ràng để tham gia thảo luận lớp và thuyết trình nhóm tự tin hơn.`,
+    ],
+    office: [
+      `In a busy office meeting, teammates mention ${word} when they update progress, share documents, and plan the next action items together.`,
+      `Trong cuộc họp văn phòng bận rộn, đồng nghiệp nhắc đến “${word}” (${gloss}) khi cập nhật tiến độ, chia sẻ tài liệu và lên kế hoạch việc tiếp theo.`,
+    ],
+    tech: [
+      `In a tech project standup, engineers say ${word} when they report bugs, deploy updates, and check whether the system is stable today.`,
+      `Trong buổi họp standup công nghệ, kỹ sư nói “${word}” (${gloss}) khi báo lỗi, triển khai bản cập nhật và kiểm tra hệ thống hôm nay có ổn định không.`,
+    ],
+    interview: [
+      `During a job interview, candidates should pronounce ${word} carefully and use it in a complete sentence that shows real experience.`,
+      `Trong buổi phỏng vấn, ứng viên nên phát âm “${word}” (${gloss}) cẩn thận và dùng nó trong một câu hoàn chỉnh thể hiện kinh nghiệm thật.`,
+    ],
+    general: [
+      `In everyday life, people often talk about ${word} because it is useful and easy to remember in short conversations with friends.`,
+      `Trong đời sống hằng ngày, mọi người thường nói về “${word}” (${gloss}) vì nó hữu ích và dễ nhớ trong hội thoại ngắn với bạn bè.`,
+    ],
+  };
+  const alt = [
     [
       `Could you please explain "${word}" in a simple sentence?`,
-      `Bạn giải thích từ "${word}" bằng một câu đơn giản được không?`,
+      `Bạn giải thích từ “${word}” (${gloss}) bằng một câu đơn giản được không?`,
     ],
     [
       `In this situation, "${word}" is a useful word for clear communication.`,
-      `Trong tình huống này, "${word}" là từ hữu ích để giao tiếp rõ ràng.`,
+      `Trong tình huống này, “${word}” (${gloss}) là từ hữu ích để giao tiếp rõ ràng.`,
     ],
   ];
+  const primary = byTopic[topic] || byTopic.general;
+  const templates = [primary, ...alt];
   return templates[Math.abs(hash(word)) % templates.length];
 }
 
@@ -587,7 +613,7 @@ function blankFromSentence(sentence, answer) {
 
 function makeWordCard(entry, act, idx) {
   const [word, ipa, meaning, syllables, stressIndex, topic, level] = entry;
-  const [en, vi] = sentenceFor(word, meaning);
+  const [en, vi] = sentenceFor(word, meaning, topic);
   const points = act === 1 ? 10 : 20;
   return {
     id: `R${act}-E${String(idx).padStart(3, "0")}`,
@@ -720,7 +746,11 @@ for (const q of bank.questions) {
   if ((q.act === 1 || q.act === 2) && q.word && q.longSentence) {
     const awkward = /people often talk about /i.test(q.longSentence);
     if (awkward) {
-      const [en, vi] = sentenceFor(q.word, q.meaning || q.word);
+      const [en, vi] = sentenceFor(
+        q.word,
+        q.meaning || q.word,
+        q.topic || "general",
+      );
       q.longSentence = en;
       q.longSentenceVi = vi;
     }

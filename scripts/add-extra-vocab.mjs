@@ -75,8 +75,30 @@ for (const e of extra) {
   existing.add(word.toLowerCase());
   const act = syl.length <= 1 || a1 <= a2 ? 1 : 2;
   const idx = act === 1 ? a1++ : a2++;
-  const en = `I often practice the word "${word}" because it helps me talk about ${meaning} clearly.`;
-  const vi = `Tôi thường luyện từ "${word}" vì nó giúp nói về ${meaning} rõ hơn.`;
+  // English sentence must stay English-only; Vietnamese meaning belongs only in VI fields.
+  const topicTemplates = {
+    hospitality: [
+      `Hotel staff often use the word ${word} when they welcome guests, explain services politely, and make every visitor feel comfortable.`,
+      `Nhân viên khách sạn thường dùng từ “${word}” (${meaning}) khi chào đón khách, giải thích dịch vụ lịch sự và khiến mọi vị khách cảm thấy thoải mái.`,
+    ],
+    campus: [
+      `At college, students practice saying ${word} clearly so they can join classroom discussions and group presentations with more confidence.`,
+      `Ở trường, sinh viên luyện phát âm “${word}” (${meaning}) rõ ràng để tham gia thảo luận lớp và thuyết trình nhóm tự tin hơn.`,
+    ],
+    office: [
+      `In a busy office meeting, teammates mention ${word} when they update progress, share documents, and plan the next action items together.`,
+      `Trong cuộc họp văn phòng bận rộn, đồng nghiệp nhắc đến “${word}” (${meaning}) khi cập nhật tiến độ, chia sẻ tài liệu và lên kế hoạch việc tiếp theo.`,
+    ],
+    tech: [
+      `In a tech project standup, engineers say ${word} when they report bugs, deploy updates, and check whether the system is stable today.`,
+      `Trong buổi họp standup công nghệ, kỹ sư nói “${word}” (${meaning}) khi báo lỗi, triển khai bản cập nhật và kiểm tra hệ thống hôm nay có ổn định không.`,
+    ],
+    general: [
+      `In everyday life, people often talk about ${word} because it is useful and easy to remember in short conversations with friends.`,
+      `Trong đời sống hằng ngày, mọi người thường nói về “${word}” (${meaning}) vì nó hữu ích và dễ nhớ trong hội thoại ngắn với bạn bè.`,
+    ],
+  };
+  const [en, vi] = topicTemplates[topic] || topicTemplates.general;
   bank.questions.push({
     id: `R${act}-X${String(idx).padStart(3, "0")}`,
     act,
