@@ -222,7 +222,7 @@ export const LEVEL_OPTIONS: { id: LevelFilter; label: string }[] = [
   { id: "easy", label: "Cơ bản" },
   { id: "medium", label: "Trung cấp" },
   { id: "hard", label: "Nâng cao" },
-  { id: "adaptive", label: "Thích ứng" },
+  { id: "adaptive", label: "Thích ứng AI" },
 ];
 
 /** @deprecated Use LEVEL_OPTIONS */
@@ -243,11 +243,15 @@ export interface PlayerMemory {
 
 export const MODE_OPTIONS: { id: SentenceMode; label: string; hint: string }[] =
   [
-    { id: "standard", label: "Câu ngắn", hint: "Từ / câu tiêu chuẩn" },
+    {
+      id: "standard",
+      label: "Câu ngắn",
+      hint: "Từ & câu chuẩn",
+    },
     {
       id: "long-shadowing",
       label: "Câu dài",
-      hint: "Shadowing 15–25 từ & câu phức",
+      hint: "Shadowing 15–25 từ",
     },
   ];
 

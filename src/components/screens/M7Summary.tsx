@@ -1,8 +1,9 @@
 "use client";
 
 import { toPng } from "html-to-image";
+import { Download, Mail, RotateCcw, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScorecardBrandLockup } from "@/components/BrandLogos";
+import { BRAND_ASSETS } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +12,20 @@ import { buildJobReadiness } from "@/lib/jobReadiness";
 import { ROUND_LEVEL, ROUND_MAX } from "@/lib/scoring";
 import { saveTestVerification } from "@/lib/testVerifications";
 import type { RoundNumber } from "@/types/game";
+
+const SKILL_COLORS: Record<string, string> = {
+  ipa: "from-sky-400 to-[#1E4FA3]",
+  stress: "from-amber-300 to-[#F59E0B]",
+  context: "from-teal-400 to-[#0F766E]",
+  communication: "from-rose-400 to-[#D32F2F]",
+};
+
+const SKILL_LABELS: Record<string, string> = {
+  ipa: "Độ rõ âm",
+  stress: "Ngữ điệu",
+  context: "Ngữ cảnh",
+  communication: "Phản xạ",
+};
 
 export function M7Summary() {
   const {
@@ -78,7 +93,6 @@ export function M7Summary() {
       partner_trust: partnerTrust,
       student_label: studentName.trim() || playerLabel || null,
     });
-    // Soft-save once when scorecard mounts / job id ready
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job.verificationId]);
 
@@ -146,107 +160,115 @@ export function M7Summary() {
 
   const skillBars: { key: keyof typeof skillScores; label: string; max: number }[] =
     [
-      { key: "ipa", label: "IPA", max: 40 },
-      { key: "stress", label: "Trọng âm", max: 80 },
-      { key: "context", label: "Ngữ cảnh", max: 120 },
-      { key: "communication", label: "Phản xạ", max: 160 },
+      { key: "ipa", label: SKILL_LABELS.ipa, max: 40 },
+      { key: "stress", label: SKILL_LABELS.stress, max: 80 },
+      { key: "context", label: SKILL_LABELS.context, max: 120 },
+      { key: "communication", label: SKILL_LABELS.communication, max: 160 },
     ];
 
   const reviewWords = [
     ...new Set(sessionLogs.flatMap((l) => l.wrongWords).filter(Boolean)),
   ].slice(0, 12);
 
-  return (
-    <ScreenShell>
-      <div className="sq-scroll flex min-h-0 flex-1 flex-col items-center gap-4 py-1">
-        <LyonMascot state={lyonMood} message={lyonSpeech} size="sm" />
+  const weakTags =
+    aiReport?.weakWords?.length ? aiReport.weakWords : reviewWords;
 
+  return (
+    <ScreenShell className="!gap-0">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
+        {/* Left — PNG export certificate */}
         <div
           ref={cardRef}
-          className="relative w-full max-w-lg overflow-hidden rounded-[2rem] border border-white/80 bg-white/95 p-5 shadow-2xl shadow-amber-900/15 backdrop-blur-md md:p-7"
+          className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white p-2.5 shadow-xl shadow-blue-900/10 lg:col-span-5 md:p-3"
         >
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-100/50 via-transparent to-sky-100/40" />
-          <div className="relative text-center">
-            <ScorecardBrandLockup />
-            <p className="mt-2 text-sm text-ink/60">
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#E8F1FF] via-transparent to-[#FEF3C7]/40" />
+          <div className="relative flex min-h-0 flex-1 flex-col text-center">
+            <div className="mb-1 inline-flex self-center items-center gap-1 rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[#1E4FA3] ring-1 ring-[#BFDBFE]">
+              <Sparkles className="h-3 w-3" />
+              Digital Skill Certificate
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <img
+                src={BRAND_ASSETS.vietmyBlue}
+                alt="Cao đẳng Việt Mỹ"
+                crossOrigin="anonymous"
+                className="h-7 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
+              />
+              <img
+                src={BRAND_ASSETS.equest}
+                alt="EQuest"
+                crossOrigin="anonymous"
+                className="h-7 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
+              />
+            </div>
+
+            <p className="mt-1 text-[11px] text-[#475569]">
               {studentName.trim() || "Người chơi ẩn danh"}
               {studentId.trim() ? ` · ${studentId.trim()}` : ""}
             </p>
-            <p className="mt-1 font-mono text-[11px] font-bold tracking-wider text-brand">
-              Verification ID: {job.verificationId}
+            <p className="font-mono text-[10px] font-bold tracking-wider text-[#1E4FA3]">
+              {job.verificationId || "SQ-VMH-XXXX"}
             </p>
 
-            <div className="mx-auto mt-4 flex h-28 w-28 items-center justify-center rounded-full bg-gradient-to-b from-gold-bright to-gold shadow-lg shadow-amber-700/30 ring-4 ring-white">
-              <span className="badge-foil font-display text-5xl font-black">
-                {totals.grade}
-              </span>
+            <div className="relative mx-auto mt-1.5 flex h-14 w-14 items-center justify-center md:h-16 md:w-16">
+              <div className="absolute inset-0 animate-spin rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-500 opacity-70 [animation-duration:8s]" />
+              <div className="relative flex h-[88%] w-[88%] items-center justify-center rounded-full bg-gradient-to-b from-[#FBBF24] to-[#F59E0B] shadow-lg ring-2 ring-white">
+                <span className="badge-foil font-display text-2xl font-black md:text-3xl">
+                  {totals.grade}
+                </span>
+              </div>
             </div>
 
-            <p className="font-display mt-4 text-4xl font-black text-brand md:text-5xl">
+            <p className="font-display mt-1 text-2xl font-black text-[#0B1220] md:text-3xl">
               {totals.score}
-              <span className="text-xl font-bold text-ink/40">
+              <span className="text-sm font-bold text-[#94A3B8]">
                 {" "}
                 / {totals.maxScore || maxTotal || 400}
               </span>
             </p>
-            <p className="mt-2 text-sm font-semibold text-ink/70">
-              CEFR ước lượng:{" "}
-              <span className="text-brand">{job.cefr}</span>
+            <p className="text-[11px] font-semibold text-[#475569]">
+              CEFR: <span className="text-[#1E4FA3]">{job.cefr}</span>
+              {partnerTrust > 0 ? ` · Trust ${Math.round(partnerTrust)}%` : ""}
             </p>
-            <p className="mt-1 text-xs text-ink/55">{job.jobReadyLabel}</p>
-            {partnerTrust > 0 ? (
-              <p className="mt-1 text-xs text-ink/45">
-                Uy tín đối tác cuối: {Math.round(partnerTrust)}%
-                {boons.history.length
-                  ? ` · Boons: ${boons.history.length}`
-                  : ""}
-              </p>
-            ) : null}
 
-            <div className="mt-5 space-y-2 text-left">
-              {(
-                [
-                  ["Độ rõ âm (Intelligibility)", job.axes.intelligibility],
-                  ["Ngữ điệu & Trọng âm (Prosody)", job.axes.prosody],
-                  ["Xử lý ngữ cảnh (Context)", job.axes.context],
-                  ["Phản xạ & Tác phong (Professional Tone)", job.axes.professionalTone],
-                ] as const
-              ).map(([label, score]) => (
-                <div key={label}>
-                  <div className="mb-1 flex justify-between text-xs font-semibold text-ink/70">
-                    <span>{label}</span>
-                    <span>{score}/100</span>
-                  </div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-brand-soft">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-brand to-brand-bright"
-                      style={{ width: `${score}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 space-y-2 text-left">
+            <div className="mt-1.5 min-h-0 flex-1 space-y-1 text-left">
               {skillBars.map((s) => {
                 const score = skillScores[s.key];
+                const pct = Math.min(100, Math.round((score / s.max) * 100));
                 return (
-                  <p key={s.key} className="text-[11px] text-ink/45">
-                    Act {s.label}: {score}/{s.max}
-                  </p>
+                  <div key={s.key}>
+                    <div className="mb-0.5 flex justify-between text-[10px] font-semibold text-[#475569]">
+                      <span>{s.label}</span>
+                      <span>
+                        {score}/{s.max}
+                      </span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${SKILL_COLORS[s.key]}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
                 );
               })}
             </div>
 
-            <div className="mt-4 space-y-2 text-left">
+            <div className="mt-1.5 grid shrink-0 grid-cols-2 gap-1 text-left">
               {([1, 2, 3, 4] as RoundNumber[]).map((r) => {
                 const found = roundResults.find((x) => x.round === r);
                 const max = ROUND_MAX[r];
                 const score = found?.score ?? 0;
                 return (
-                  <p key={r} className="text-xs text-ink/55">
-                    Chương {r} · {ROUND_LEVEL[r]}:{" "}
-                    {found ? `${score}/${max}` : "—"}
+                  <p
+                    key={r}
+                    className="rounded-md bg-slate-50 px-1.5 py-0.5 text-[10px] text-[#64748B]"
+                  >
+                    Ch.{r} {ROUND_LEVEL[r]}:{" "}
+                    <span className="font-semibold text-[#0B1220]">
+                      {found ? `${score}/${max}` : "—"}
+                    </span>
                   </p>
                 );
               })}
@@ -254,106 +276,131 @@ export function M7Summary() {
           </div>
         </div>
 
-        <div className="w-full max-w-lg rounded-3xl border border-white/70 bg-white/90 p-4 text-left shadow-lg md:p-5">
-          <p className="font-display text-sm font-bold text-brand">
-            Nhận xét AI (Lyon)
-          </p>
-          {aiReportLoading ? (
-            <p className="mt-2 text-sm text-ink/50">Đang phân tích sessionLogs…</p>
-          ) : aiReport ? (
-            <>
-              <p className="mt-2 text-sm leading-relaxed text-ink/80">
-                {aiReport.overview}
-              </p>
-              <p className="mt-3 text-xs font-bold uppercase tracking-wide text-accent">
-                3 điểm khắc phục ngay
-              </p>
-              <ol className="mt-1 list-decimal space-y-1 pl-4 text-sm text-ink/75">
-                {aiReport.fixes.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ol>
-              <p className="mt-3 text-xs font-bold uppercase tracking-wide text-brand">
-                Lộ trình
-              </p>
-              <p className="mt-1 text-sm text-ink/75">{aiReport.roadmap}</p>
-              {(aiReport.weakWords.length > 0 || reviewWords.length > 0) && (
-                <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Từ cần ôn:{" "}
-                  {(aiReport.weakWords.length
-                    ? aiReport.weakWords
-                    : reviewWords
-                  ).join(", ")}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-ink/50">Chưa có báo cáo.</p>
-          )}
-        </div>
-
-        <div className="w-full max-w-lg rounded-3xl border border-brand/15 bg-white/90 p-4 text-left shadow-lg md:p-5">
-          <p className="font-display text-sm font-bold text-brand">
-            Gửi kết quả & đánh giá về Email
-          </p>
-          <p className="mt-1 text-xs text-ink/45">
-            Họ tên/MSV chỉ in trên phiếu gửi mail — không lưu database.
-          </p>
-          <div className="mt-3 grid gap-2">
-            <input
-              className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm outline-none ring-brand focus:ring-2"
-              placeholder="Email người nhận *"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm outline-none ring-brand focus:ring-2"
-              placeholder="Email giảng viên CC (tuỳ chọn)"
-              value={cc}
-              onChange={(e) => setCc(e.target.value)}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm outline-none ring-brand focus:ring-2"
-                placeholder="Họ tên"
-                value={studentName}
-                onChange={(e) => setStudentName(e.target.value)}
-              />
-              <input
-                className="rounded-xl border border-ink/10 bg-white px-3 py-2 text-sm outline-none ring-brand focus:ring-2"
-                placeholder="MSV"
-                value={studentId}
-                onChange={(e) => setStudentId(e.target.value)}
-              />
-            </div>
-          </div>
-          <Button
-            className="mt-3 w-full"
-            disabled={sending || !email.trim()}
-            onClick={() => void sendEmail()}
-          >
-            {sending ? "Đang gửi…" : "Gửi phiếu điểm qua Email"}
-          </Button>
-          {mailStatus ? (
-            <p className="mt-2 text-center text-xs font-semibold text-brand">
-              {mailStatus}
+        {/* Right — AI notes + actions */}
+        <div className="flex min-h-0 flex-col gap-2 overflow-hidden lg:col-span-7">
+          <div className="flex shrink-0 items-center gap-2 rounded-xl border border-sky-100 bg-gradient-to-r from-[#E8F1FF] to-white px-2.5 py-1.5 shadow-sm">
+            <LyonMascot state={lyonMood} message={undefined} size="sm" />
+            <p className="text-[11px] font-semibold text-[#475569] md:text-xs">
+              {lyonSpeech ||
+                "Phiếu đánh giá sẵn sàng — ôn lại điểm yếu rồi chơi lượt mới!"}
             </p>
-          ) : null}
-        </div>
+          </div>
 
-        <div className="flex flex-wrap justify-center gap-3 pb-3">
-          <Button
-            size="md"
-            variant="gold"
-            onClick={() => void saveCard()}
-            disabled={saving}
-          >
-            {saving ? "Đang xuất…" : "Tải ảnh Phiếu điểm (PNG)"}
-          </Button>
-          <Button onClick={playAgain}>Chơi tiếp lượt mới (Không trùng câu)</Button>
-          <Button variant="ghost" onClick={newSession}>
-            Phiên mới
-          </Button>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-lg md:p-3">
+            <p className="font-display shrink-0 text-xs font-bold text-[#1E4FA3] md:text-sm">
+              Nhận xét chi tiết từ AI &amp; Lyon
+            </p>
+            <div className="mt-1.5 min-h-0 flex-1 overflow-y-auto pr-1 text-left">
+              {aiReportLoading ? (
+                <p className="text-sm text-[#94A3B8]">Đang phân tích session…</p>
+              ) : aiReport ? (
+                <>
+                  <p className="text-xs leading-relaxed text-[#334155] md:text-sm">
+                    {aiReport.overview}
+                  </p>
+                  <p className="mt-1.5 text-[10px] font-bold uppercase tracking-wide text-[#D32F2F]">
+                    3 điểm khắc phục
+                  </p>
+                  <ol className="mt-0.5 list-decimal space-y-0.5 pl-4 text-xs text-[#475569] md:text-sm">
+                    {aiReport.fixes.map((f) => (
+                      <li key={f}>{f}</li>
+                    ))}
+                  </ol>
+                  <p className="mt-1.5 text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
+                    Lộ trình
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#475569] md:text-sm">
+                    {aiReport.roadmap}
+                  </p>
+                </>
+              ) : (
+                <p className="text-sm text-[#94A3B8]">Chưa có báo cáo.</p>
+              )}
+            </div>
+
+            {weakTags.length > 0 ? (
+              <div className="mt-1.5 flex shrink-0 flex-wrap gap-1">
+                {weakTags.slice(0, 8).map((w) => (
+                  <span
+                    key={w}
+                    className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-100"
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="shrink-0 rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-lg">
+            <p className="font-display text-[11px] font-bold text-[#1E4FA3]">
+              Email nhận báo cáo
+            </p>
+            <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
+              <input
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2 sm:col-span-2"
+                placeholder="Email người nhận *"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <input
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                placeholder="CC giảng viên"
+                value={cc}
+                onChange={(e) => setCc(e.target.value)}
+              />
+              <div className="grid grid-cols-2 gap-1">
+                <input
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="Họ tên"
+                  value={studentName}
+                  onChange={(e) => setStudentName(e.target.value)}
+                />
+                <input
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="MSV"
+                  value={studentId}
+                  onChange={(e) => setStudentId(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              <Button
+                size="md"
+                disabled={sending || !email.trim()}
+                onClick={() => void sendEmail()}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {sending ? "Đang gửi…" : "Gửi báo cáo"}
+              </Button>
+              <Button
+                size="md"
+                variant="gold"
+                onClick={() => void saveCard()}
+                disabled={saving}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {saving ? "Đang xuất…" : "Tải ảnh Phiếu"}
+              </Button>
+              <Button size="md" onClick={playAgain}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Chơi lại
+              </Button>
+              <Button size="md" variant="ghost" onClick={newSession}>
+                Phiên mới
+              </Button>
+            </div>
+            {mailStatus ? (
+              <p className="mt-1 text-center text-[11px] font-semibold text-[#1E4FA3]">
+                {mailStatus}
+              </p>
+            ) : null}
+            {boons.history.length ? (
+              <p className="mt-0.5 text-center text-[10px] text-[#94A3B8]">
+                Boons đã chọn: {boons.history.length}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
     </ScreenShell>

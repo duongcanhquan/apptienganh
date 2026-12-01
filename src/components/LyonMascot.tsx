@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { LyonAnimatedRig } from "@/components/LyonAnimatedRig";
 import type { LyonMood } from "@/types/game";
 
@@ -19,11 +19,11 @@ type Props = {
   fever?: boolean;
 };
 
-/** Clamp-friendly CSS sizes — safe under Windows 125%/150% scaling. */
+/** Clamp-friendly CSS sizes — safe under Windows 125%/150% scaling + short laptops. */
 const SIZE_CSS: Record<Size, string> = {
-  sm: "clamp(4.5rem, 12vmin, 6.5rem)",
-  md: "clamp(5.5rem, 16vmin, 8.75rem)",
-  lg: "clamp(7rem, 22vmin, 12.25rem)",
+  sm: "clamp(3.25rem, 9vmin, 5.25rem)",
+  md: "clamp(4.25rem, 12vmin, 6.75rem)",
+  lg: "clamp(5.5rem, 16vmin, 9.5rem)",
 };
 
 const AURA: Record<LyonState, string> = {
@@ -87,17 +87,13 @@ export function LyonMascot({
 }: Props) {
   const sizeCss = SIZE_CSS[size];
   const remote = mascotUrl(state);
-  const [useImage, setUseImage] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
+  const useImage = Boolean(remote) && !imgFailed;
   const isFever = fever || state === "fever";
   const pulse = 1 + Math.min(0.22, (audioLevel / 100) * 0.22);
 
-  useEffect(() => {
-    // Prefer SVG rig; optional R2 art as soft underlay when available
-    setUseImage(Boolean(remote));
-  }, [remote, state]);
-
   return (
-    <div className={`flex shrink-0 flex-col items-center gap-2 md:gap-3 ${className}`}>
+    <div className={`flex shrink-0 flex-col items-center gap-1.5 md:gap-2 ${className}`}>
       <AnimatePresence mode="wait">
         {message ? (
           <motion.div
@@ -106,11 +102,12 @@ export function LyonMascot({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.92 }}
             transition={{ type: "spring", stiffness: 420, damping: 22 }}
-            className="relative max-w-[min(90vw,28rem)] rounded-[1.6rem] border border-white/80 bg-white px-4 py-2.5 text-center font-medium text-ink shadow-xl shadow-blue-900/10"
-            style={{ fontSize: "clamp(0.85rem, 2.4vmin, 1.125rem)" }}
+            data-lyon-bubble
+            className="relative max-w-[min(88vw,22rem)] rounded-2xl border border-sky-100 bg-white/95 px-3 py-1.5 text-center font-medium text-[#0B1220] shadow-lg shadow-blue-900/10"
+            style={{ fontSize: "clamp(0.75rem, 1.8vmin, 0.95rem)" }}
           >
             <span className="font-body">{message}</span>
-            <span className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b border-r border-white/80 bg-white" />
+            <span className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b border-r border-slate-200/80 bg-white" />
           </motion.div>
         ) : null}
       </AnimatePresence>
@@ -135,15 +132,13 @@ export function LyonMascot({
           style={{ width: sizeCss, height: sizeCss }}
         >
           {useImage && remote ? (
-            // Soft photo underlay (optional CDN art)
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={remote}
               alt=""
               aria-hidden
               crossOrigin="anonymous"
               className="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover opacity-25 mix-blend-multiply"
-              onError={() => setUseImage(false)}
+              onError={() => setImgFailed(true)}
             />
           ) : null}
           <LyonAnimatedRig

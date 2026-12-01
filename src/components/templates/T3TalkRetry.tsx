@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { HeardBanner } from "@/components/HeardBanner";
 import { HighlightedTranscript } from "@/components/HighlightedTranscript";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
-import { MicButton } from "@/components/MicButton";
+import { LyonMascot, type LyonState } from "@/components/LyonMascot";
+import { PlayBottomDock } from "@/components/PlayBottomDock";
 import { Button } from "@/components/ui/Button";
 import { GameCard } from "@/components/ui/GameCard";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -28,6 +29,8 @@ import { PowerUpBar } from "@/components/PowerUpBar";
 import { StudioCameraHud } from "@/components/StudioCameraHud";
 import { useGame } from "@/context/GameContext";
 import { MicRecorder } from "@/lib/micRecorder";
+import { pickSupportedVideoMime } from "@/lib/mediaHardware";
+import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
 import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
 import { sentenceMatchScore } from "@/lib/speechMatcher";
@@ -56,23 +59,16 @@ type Props = {
   onComplete: (result: ScoreOutcome) => void;
   onListeningChange: (listening: boolean) => void;
   onLyonMessage?: (mood: LyonMood, message: string) => void;
+  lyon?: {
+    state: LyonState;
+    message?: string;
+    audioLevel?: number;
+    fever?: boolean;
+  };
 };
 
 function pickMimeType(): string {
-  const candidates = [
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm",
-  ];
-  for (const t of candidates) {
-    if (
-      typeof MediaRecorder !== "undefined" &&
-      MediaRecorder.isTypeSupported(t)
-    ) {
-      return t;
-    }
-  }
-  return "";
+  return pickSupportedVideoMime();
 }
 
 export function T3TalkRetry({
@@ -80,12 +76,13 @@ export function T3TalkRetry({
   onComplete,
   onListeningChange,
   onLyonMessage,
+  lyon,
 }: Props) {
   const {
     powerUps,
-    useSlowMo,
-    useTip,
-    useSwap,
+    spendSlowMo,
+    spendTip,
+    spendSwap,
     boons,
     partnerTrust,
     topic,
@@ -120,10 +117,13 @@ export function T3TalkRetry({
   const listenStartedAtRef = useRef<number | null>(null);
 
   const ask = question.situation || question.sampleAnswer || "";
-  const hints =
-    question.hintKeywords?.length
-      ? question.hintKeywords
-      : question.keywords ?? [];
+  const hints = useMemo(
+    () =>
+      question.hintKeywords?.length
+        ? question.hintKeywords
+        : (question.keywords ?? []),
+    [question.hintKeywords, question.keywords],
+  );
   const sample = question.sampleAnswer ?? "";
   const typeLabel =
     QUESTION_TYPE_LABELS[question.questionType ?? ""] ||
@@ -136,8 +136,9 @@ export function T3TalkRetry({
 
     async function openCamera() {
       try {
+        // Preview video-only — MicRecorder / SpeechRecognition own the mic track
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
+          audio: false,
           video: { facingMode: "user" },
         });
         if (cancelled) {
@@ -458,10 +459,17 @@ export function T3TalkRetry({
     onListeningChange(speech.listening);
   }, [speech.listening, onListeningChange]);
 
+  useEffect(() => {
+    if (speech.listening) return;
+    // Release Gemini mic clip on timeout / no-speech / manual stop
+    void audioRecRef.current.stop().catch(() => undefined);
+  }, [speech.listening]);
+
   const toggleMic = async () => {
     if (busy || step === 2) return;
     if (speech.listening) {
       speech.stop();
+      void audioRecRef.current.stop().catch(() => undefined);
       if (step === 1) await stopRecording();
       return;
     }
@@ -469,7 +477,13 @@ export function T3TalkRetry({
     setHoldIt(null);
     listenStartedAtRef.current = Date.now();
     if (step === 1) startRecording();
-    if (step === 1 || step === 3) void audioRecRef.current.start();
+    // Parallel MicRecorder fights Web Speech on phones — skip on mobile
+    if (
+      (step === 1 || step === 3) &&
+      !shouldAvoidParallelMicCapture()
+    ) {
+      void audioRecRef.current.start();
+    }
     onLyonMessage?.("listening", "I’m listening…");
     speech.start();
   };
@@ -490,312 +504,326 @@ export function T3TalkRetry({
   };
 
   const liveText = speech.heardText || userTranscript;
+  const wpm = speech.heardText
+    ? Math.round(
+        (speech.heardText.split(/\s+/).filter(Boolean).length / Math.max(2, 4)) *
+          60,
+      )
+    : 0;
+  const sampleTarget =
+    step === 3
+      ? evaluation?.correctedSentence || sample || ask
+      : sample || ask;
+
+  const onManualPass = () => {
+    if (step === 1) {
+      const fake =
+        sample || `I usually practice English with friends at weekends.`;
+      void handleStep1Final(fake);
+      return;
+    }
+    if (step === 2) {
+      void goToStep3();
+      return;
+    }
+    completeRound4(
+      15,
+      evaluation?.correctedSentence ?? "(tự chấm)",
+      "Much better! Your pronunciation improved.",
+    );
+  };
+
+  const onManualFail = () => {
+    if (step === 1) {
+      playRetry();
+      void handleStep1Final("I like it.");
+      return;
+    }
+    if (step === 3) {
+      if (step3Attempt === 1) {
+        playRetry();
+        setStep3Attempt(2);
+        setStatus("Thử đọc lại lần 2.");
+        return;
+      }
+      completeRound4(
+        Math.max(bestStep3, 5),
+        speech.heardText || "(tự chấm)",
+        "Keep practicing — here’s your score.",
+      );
+    }
+  };
 
   return (
-    <div className="relative flex flex-col items-center gap-4 text-center">
-      <PartnerTrustMeter
-        trust={partnerTrust}
-        topic={topic}
-        className="w-full max-w-4xl !bg-white/95"
-      />
-      <PowerUpBar
-        slowMo={powerUps.slowMo}
-        tip={powerUps.tip}
-        swap={powerUps.swap}
-        disabled={busy}
-        onSlowMo={() => {
-          if (!useSlowMo()) return;
-          void playText(evaluation?.correctedSentence || sample || ask, {
-            rate: 0.65,
-          });
-        }}
-        onTip={() => {
-          if (!useTip()) return;
-          setShowFormula(true);
-        }}
-        onSwap={() => useSwap()}
-      />
-
-      <span className="rounded-full bg-amber-300 px-3 py-1 font-display text-xs font-black uppercase tracking-wide text-amber-950">
-        {typeLabel}
-      </span>
-      {freeHint ? (
-        <p className="rounded-full bg-emerald-500/90 px-3 py-1 text-xs font-bold text-white">
-          Boon Gợi ý: {freeHint}
-        </p>
-      ) : null}
-
-      <div className="grid w-full max-w-4xl gap-3 md:grid-cols-2">
-        <GameCard
-          className="!bg-gradient-to-br !from-[#0B1226] !to-brand text-left text-white"
-          glow="studio"
-        >
-          <p className="font-display text-xs font-bold uppercase tracking-wide text-white/70">
-            Tình huống Studio
-          </p>
-          <p className="font-display mt-2 text-xl font-black leading-snug md:text-2xl">
-            {ask}
-          </p>
-          {question.situationVi ? (
-            <p className="mt-2 text-sm text-white/65">{question.situationVi}</p>
-          ) : null}
-        </GameCard>
-        <GameCard className="text-left">
-          <p className="font-display text-xs font-bold uppercase tracking-wide text-brand">
-            Keywords gợi ý
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {hints.map((kw) => {
-              const hit = includesWord(liveText, kw);
-              return (
-                <span
-                  key={kw}
-                  className={`rounded-full px-3 py-1 text-sm font-bold transition ${
-                    hit
-                      ? "bg-correct text-white shadow"
-                      : "bg-brand-soft text-brand"
-                  }`}
-                >
-                  {hit ? "✓ " : ""}
-                  {kw}
-                </span>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            className="mt-4 text-xs font-bold text-brand underline"
-            onClick={() => setShowFormula((v) => !v)}
-          >
-            {showFormula ? "Ẩn công thức" : "Mở structureFormula"}
-          </button>
-        </GameCard>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 px-2.5 pt-2 md:px-3 md:pt-2.5">
+        <PowerUpBar
+          slowMo={powerUps.slowMo}
+          tip={powerUps.tip}
+          swap={powerUps.swap}
+          disabled={busy}
+          onSlowMo={() => {
+            if (!spendSlowMo()) return;
+            void playText(evaluation?.correctedSentence || sample || ask, {
+              rate: 0.65,
+            });
+          }}
+          onTip={() => {
+            if (!spendTip()) return;
+            setShowFormula(true);
+          }}
+          onSwap={() => spendSwap()}
+        />
       </div>
 
-      {showFormula ? (
-        <div className="w-full max-w-4xl">
-          <FlipTipCard
-            frontTitle="Công thức cấu trúc"
-            frontBody={
-              <span className="text-sm">
-                {question.structureFormula || sample}
-              </span>
-            }
-            backTitle="Từ nâng cấp"
-            backBody={
-              <ul className="list-disc space-y-1 pl-4 text-sm">
-                {(question.upgradeVocab ?? []).map((u) => (
-                  <li key={u}>{u}</li>
-                ))}
-              </ul>
-            }
-          />
-        </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-bold md:text-sm">
-        {[1, 2, 3].map((n) => (
-          <span
-            key={n}
-            className={`rounded-full px-3 py-1 ${
-              step === n
-                ? "bg-brand text-white"
-                : step > n
-                  ? "bg-correct/20 text-correct"
-                  : "bg-white/70 text-brand/60"
-            }`}
-          >
-            Bước {n}
-          </span>
-        ))}
-      </div>
-
-      <StudioCameraHud
-        ref={videoRef}
-        recording={step === 1 && speech.listening}
-        listening={speech.listening}
-        wpm={
-          speech.heardText
-            ? Math.round(
-                (speech.heardText.split(/\s+/).filter(Boolean).length /
-                  Math.max(2, 4)) *
-                  60,
-              )
-            : 0
-        }
-        className="mb-2"
-      />
-      {cameraError ? (
-        <p className="text-sm text-accent">{cameraError}</p>
-      ) : (
-        <p className="text-sm text-white/80 drop-shadow">
-          {step === 1 ? "Studio HUD · REC khi bấm mic" : "Gương khẩu hình Studio"}
-        </p>
-      )}
-
-      {step === 1 ? (
-        <>
-          <MicButton
-            listening={speech.listening}
-            disabled={busy}
-            onClick={() => void toggleMic()}
-            label="Bấm mic để trả lời"
-          />
-          <p className="text-sm text-white/85">
-            Bước 1 · Trả lời bằng một câu hoàn chỉnh (≥ 6 từ)
-          </p>
-        </>
-      ) : null}
-
-      {/* STEP 2 — Expression Ladder (3 tiers) */}
-      {step === 2 && evaluation ? (
-        <div className="flex w-full max-w-3xl flex-col gap-3 text-left">
-          <p className="text-center text-xs font-bold uppercase tracking-wider text-white/80">
-            Expression Ladder · {evaluation.step1Score}/25
-          </p>
-          <div className="rounded-3xl bg-white px-5 py-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
-              1 · Bạn nói (userSaid)
-            </p>
-            <HighlightedTranscript
-              text={
-                (evaluation.userSaid || userTranscript).replace(/【|】/g, "")
-              }
-              weakWords={evaluation.weakWords}
-              className="mt-2 text-lg font-semibold text-ink md:text-xl"
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden px-2 py-1.5 md:gap-2 md:px-2.5 lg:grid-cols-12">
+        <aside className="sq-mobile-aside flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm lg:col-span-4">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+            <LyonMascot
+              state={lyon?.state ?? "idle"}
+              message={lyon?.message}
+              size="sm"
+              audioLevel={lyon?.audioLevel}
+              fever={lyon?.fever}
             />
           </div>
-          <div className="rounded-3xl bg-brand-soft px-5 py-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-              2 · Ngữ pháp đúng (grammarFixed)
-            </p>
-            <p className="mt-2 text-lg font-bold text-brand md:text-xl">
-              {evaluation.grammarFixed || evaluation.correctedSentence}
-            </p>
-          </div>
-          <div className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
-              3 · Bản xứ / chuyên nghiệp (nativePro)
-            </p>
-            <p className="mt-2 text-lg font-bold text-ink md:text-xl">
-              {evaluation.nativeProVersion || evaluation.correctedSentence}
-            </p>
-            {evaluation.nativeWhy ? (
-              <p className="mt-2 text-sm text-ink/60">{evaluation.nativeWhy}</p>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button
-              size="md"
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                void (async () => {
-                  for (const w of evaluation.weakWords) {
-                    await playText(w, { rate: 0.85 }).catch(() => undefined);
-                  }
-                  await playText(
-                    evaluation.grammarFixed || evaluation.correctedSentence,
-                    { rate: 0.95 },
-                  ).catch(() => undefined);
-                })();
-              }}
-            >
-              Nghe lại mẫu
-            </Button>
-            <Button onClick={() => void goToStep3()} disabled={busy}>
-              Bước 3 · Đọc lại
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* STEP 3 */}
-      {step === 3 && evaluation ? (
-        <>
-          <div className="w-full max-w-3xl rounded-3xl bg-brand-soft px-5 py-4">
-            <p className="text-sm font-semibold text-brand">Đọc lại câu này</p>
-            <p className="mt-2 text-2xl font-bold text-ink">
-              {evaluation.correctedSentence}
-            </p>
-          </div>
-          <MicButton
-            listening={speech.listening}
-            disabled={busy}
-            onClick={() => void toggleMic()}
-            label="Bấm mic để đọc lại"
+          <PartnerTrustMeter
+            trust={partnerTrust}
+            topic={topic}
+            className="sq-mobile-aside-meter w-full shrink-0 !shadow-sm"
           />
-          <p className="text-sm text-white/85">
-            Bước 3 bắt buộc · Lần đọc {step3Attempt}/2 · ≥80%=15đ · 60–79%=10đ ·
-            &lt;60%=5đ
-          </p>
-          <Button
-            size="md"
-            variant="ghost"
-            onClick={() =>
-              void playText(evaluation.correctedSentence, {
-                rate: step3Attempt === 2 ? 0.7 : 0.9,
-              })
-            }
+        </aside>
+
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+          <GameCard
+            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-left md:!p-3"
+            glow="studio"
           >
-            Nghe mẫu
-          </Button>
-        </>
-      ) : null}
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-amber-300 px-2.5 py-0.5 font-display text-[10px] font-black uppercase tracking-wide text-amber-950">
+                {typeLabel}
+              </span>
+              {([1, 2, 3] as const).map((n) => (
+                <span
+                  key={n}
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                    step === n
+                      ? "bg-brand text-white"
+                      : step > n
+                        ? "bg-correct text-white"
+                        : "bg-slate-100 text-ink-muted"
+                  }`}
+                >
+                  Bước {n}
+                </span>
+              ))}
+              {freeHint ? (
+                <span className="rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  Gợi ý: {freeHint}
+                </span>
+              ) : null}
+            </div>
 
-      <HeardBanner
-        text={speech.heardText}
-        confidence={speech.finalTranscript ? speech.confidence : null}
+            <div className="mt-1.5 grid min-h-0 flex-1 gap-1.5 overflow-hidden md:grid-cols-5 md:gap-2">
+              <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto md:col-span-3">
+                <div className="rounded-xl bg-gradient-to-br from-[#0B1220] via-[#123A7A] to-[#1E4FA3] p-2.5 text-white">
+                  <p className="font-display text-[10px] font-bold uppercase tracking-wide text-white/70">
+                    Tình huống Studio
+                  </p>
+                  <p className="font-display mt-0.5 text-sm font-black leading-snug md:text-lg">
+                    {ask}
+                  </p>
+                  {question.situationVi ? (
+                    <p className="mt-1 text-xs text-white/65">
+                      {question.situationVi}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <p className="font-display text-[10px] font-bold uppercase tracking-wide text-brand">
+                    Keywords
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {hints.map((kw) => {
+                      const hit = includesWord(liveText, kw);
+                      return (
+                        <span
+                          key={kw}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold transition ${
+                            hit
+                              ? "bg-correct text-white shadow"
+                              : "bg-brand-soft text-brand"
+                          }`}
+                        >
+                          {hit ? <Check className="h-3 w-3" /> : null}
+                          {kw}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className="mt-2 text-[11px] font-bold text-brand underline"
+                    onClick={() => setShowFormula((v) => !v)}
+                  >
+                    {showFormula ? "Ẩn khung công thức" : "Khung công thức"}
+                  </button>
+                  {showFormula ? (
+                    <div className="mt-1.5">
+                      <FlipTipCard
+                        frontTitle="Công thức cấu trúc"
+                        frontBody={
+                          <span className="text-sm">
+                            {question.structureFormula || sample}
+                          </span>
+                        }
+                        backTitle="Từ nâng cấp"
+                        backBody={
+                          <ul className="list-disc space-y-1 pl-4 text-sm">
+                            {(question.upgradeVocab ?? []).map((u) => (
+                              <li key={u}>{u}</li>
+                            ))}
+                          </ul>
+                        }
+                      />
+                    </div>
+                  ) : null}
+                </div>
+
+                {step === 1 ? (
+                  <div className="rounded-xl bg-slate-50 p-2.5">
+                    <p className="font-display text-xs font-bold text-brand">
+                      Bước 1 — Trả lời tự nhiên
+                    </p>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Nói ≥ 6 từ. Hệ thống chấm sơ bộ rồi mở Expression Ladder.
+                    </p>
+                  </div>
+                ) : null}
+
+                {step === 2 && evaluation ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                      Expression Ladder · {evaluation.step1Score}/25
+                    </p>
+                    <div className="rounded-xl bg-white px-2.5 py-2 ring-1 ring-slate-100">
+                      <p className="text-[10px] font-semibold uppercase text-ink/45">
+                        1 · Bạn đã nói
+                      </p>
+                      <HighlightedTranscript
+                        text={(
+                          evaluation.userSaid || userTranscript
+                        ).replace(/【|】/g, "")}
+                        weakWords={evaluation.weakWords}
+                        className="mt-1 text-sm font-semibold text-ink"
+                      />
+                    </div>
+                    <div className="rounded-xl bg-brand-soft px-2.5 py-2">
+                      <p className="text-[10px] font-semibold uppercase text-brand">
+                        2 · Chuẩn ngữ pháp
+                      </p>
+                      <p className="mt-1 text-sm font-bold text-brand">
+                        {evaluation.grammarFixed || evaluation.correctedSentence}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2">
+                      <p className="text-[10px] font-semibold uppercase text-amber-800">
+                        3 · Nâng tầm Công sở Pro
+                      </p>
+                      <p className="mt-1 text-sm font-bold text-ink">
+                        {evaluation.nativeProVersion ||
+                          evaluation.correctedSentence}
+                      </p>
+                    </div>
+                    <Button
+                      size="md"
+                      onClick={() => void goToStep3()}
+                      disabled={busy}
+                    >
+                      Bước 3 · Đọc lại →
+                    </Button>
+                  </div>
+                ) : null}
+
+                {step === 3 && evaluation ? (
+                  <div className="rounded-xl bg-brand-soft p-2.5">
+                    <p className="font-display text-xs font-bold text-brand">
+                      Bước 3 — Đọc lại · Lần {step3Attempt}/2
+                    </p>
+                    <p className="font-display mt-1 text-base font-black text-ink md:text-lg">
+                      {evaluation.correctedSentence}
+                    </p>
+                    {bestStep3 > 0 ? (
+                      <p className="mt-1 text-xs font-semibold text-correct">
+                        Điểm tốt nhất: {bestStep3}/15
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex min-h-0 flex-col items-center justify-center gap-1 md:col-span-2">
+                <StudioCameraHud
+                  ref={videoRef}
+                  recording={step === 1 && speech.listening}
+                  listening={speech.listening}
+                  wpm={wpm}
+                  size="md"
+                />
+                {cameraError ? (
+                  <p className="text-center text-[10px] text-accent">
+                    {cameraError}
+                  </p>
+                ) : (
+                  <p className="text-center text-[10px] text-ink-muted">
+                    {speech.listening
+                      ? "● REC · Studio HUD"
+                      : "Camera HUD · WPM realtime"}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-auto shrink-0 space-y-1 pt-2">
+              <HeardBanner
+                text={speech.heardText}
+                confidence={speech.finalTranscript ? speech.confidence : null}
+                listening={speech.listening}
+              />
+              {status ? (
+                <p className="text-center text-xs font-semibold text-brand">
+                  {status}
+                </p>
+              ) : null}
+              {speech.error ? (
+                <p className="text-center text-xs text-accent">{speech.error}</p>
+              ) : null}
+            </div>
+          </GameCard>
+        </section>
+      </div>
+
+      <PlayBottomDock
+        onListen={() =>
+          void playText(sampleTarget, {
+            rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
+          })
+        }
+        listenDisabled={busy}
         listening={speech.listening}
-      />
-      {status ? (
-        <p className="text-lg font-semibold text-brand">{status}</p>
-      ) : null}
-      {speech.error ? (
-        <p className="text-sm text-accent">{speech.error}</p>
-      ) : null}
-
-      <ManualGradeBar
-        disabled={busy}
-        emphasize={speech.forceManual}
-        onPass={() => {
-          if (step === 1) {
-            const fake =
-              sample ||
-              `I usually practice English with friends at weekends.`;
-            void handleStep1Final(fake);
-            return;
-          }
-          if (step === 2) {
-            void goToStep3();
-            return;
-          }
-          completeRound4(
-            15,
-            evaluation?.correctedSentence ?? "(tự chấm)",
-            "Much better! Your pronunciation improved.",
-          );
-        }}
-        onFail={() => {
-          if (step === 1) {
-            playRetry();
-            void handleStep1Final("I like it.");
-            return;
-          }
-          if (step === 3) {
-            if (step3Attempt === 1) {
-              playRetry();
-              setStep3Attempt(2);
-              setStatus("Thử đọc lại lần 2.");
-              return;
-            }
-            completeRound4(
-              Math.max(bestStep3, 5),
-              speech.heardText || "(tự chấm)",
-              "Keep practicing — here’s your score.",
-            );
-          }
-        }}
+        micDisabled={busy || step === 2}
+        onMic={() => void toggleMic()}
+        status={
+          <>
+            Chương 4 · Bước {step}/3
+            {step === 3 ? ` · Lần ${step3Attempt}/2` : ""}
+          </>
+        }
+        manualEmphasize={speech.forceManual}
+        manualDisabled={busy}
+        onManualPass={onManualPass}
+        onManualFail={onManualFail}
       />
 
       <HoldItOverlay

@@ -1,0 +1,44 @@
+name: Upload Speak Quest assets to R2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/data/speak-quest-full-bank-v3.json"
+      - "scripts/generate_audio.py"
+      - "scripts/upload_r2.py"
+      - "scripts/make_mascots.py"
+      - ".github/workflows/upload-r2.yml"
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install edge-tts boto3 pillow
+
+      - name: Generate mascots
+        run: python scripts/make_mascots.py
+
+      - name: Generate MP3 (all acts)
+        run: python scripts/generate_audio.py --concurrency 8
+
+      - name: Upload to R2
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          if [ -z "$CF_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "Missing R2 secrets. Add CF_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET in GitHub Secrets."
+            exit 1
+          fi
+          export R2_BUCKET="${R2_BUCKET:-speak-quest}"
+          python scripts/upload_r2.py

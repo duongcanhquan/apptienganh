@@ -19,16 +19,16 @@ export function GameCard({
 }: Props) {
   const glowClass =
     glow === "correct"
-      ? "ring-4 ring-correct/50 shadow-correct/20"
+      ? "ring-4 ring-emerald-400/50 shadow-emerald-600/15"
       : glow === "wrong"
-        ? "ring-4 ring-accent/40"
+        ? "ring-4 ring-rose-300/50"
         : glow === "studio"
-          ? "ring-2 ring-white/30 shadow-indigo-950/40"
+          ? "ring-2 ring-[#1E4FA3]/25 shadow-blue-900/15"
           : "shadow-blue-900/10";
 
   return (
     <motion.div
-      className={`rounded-3xl border border-white/70 bg-white/95 p-5 shadow-xl backdrop-blur-md md:p-8 ${glowClass} ${
+      className={`rounded-2xl border border-sky-100/90 bg-white/95 p-3 shadow-xl backdrop-blur-md md:p-4 ${glowClass} ${
         shake ? "animate-sq-shake" : ""
       } ${className}`}
       {...motionProps}

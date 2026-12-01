@@ -1,8 +1,14 @@
 /**
  * Sample audio playback: prefer R2 MP3, fall back to Web Speech Synthesis (en-US).
+ * Mobile/iOS: must be unlocked via unlockAllMediaPlayback() inside a user gesture.
  */
 
 import { fetchWithTimeout } from "@/lib/mediaHardware";
+import {
+  isLikelyIOS,
+  isTouchMobile,
+  unlockAllMediaPlayback,
+} from "@/lib/mobileMedia";
 import { r2AudioUrl } from "@/lib/performanceAndHardware";
 import { setTtsSpeaking } from "@/lib/ttsSpeaking";
 
@@ -17,7 +23,6 @@ export type PlaySampleOptions = {
 };
 
 let activeAudio: HTMLAudioElement | null = null;
-let activeUtterance: SpeechSynthesisUtterance | null = null;
 
 export function stopSpeaking(): void {
   if (activeAudio) {
@@ -26,9 +31,20 @@ export function stopSpeaking(): void {
     activeAudio = null;
   }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+      // iOS quirk: resume after cancel so next speak works
+      if (isLikelyIOS()) {
+        try {
+          window.speechSynthesis.resume();
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
   }
-  activeUtterance = null;
   setTtsSpeaking(false);
 }
 
@@ -45,6 +61,19 @@ function pickEnUsVoice(): SpeechSynthesisVoice | null {
   );
 }
 
+async function ensureVoicesLoaded(): Promise<void> {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  if (window.speechSynthesis.getVoices().length > 0) return;
+  await new Promise<void>((resolve) => {
+    const done = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", done);
+      resolve();
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", done);
+    window.setTimeout(done, 700);
+  });
+}
+
 async function speakWithSynthesis(
   text: string,
   rate: number,
@@ -54,16 +83,25 @@ async function speakWithSynthesis(
     throw new Error("speechSynthesis is not available");
   }
 
-  // Chrome often loads voices asynchronously.
-  if (window.speechSynthesis.getVoices().length === 0) {
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        window.speechSynthesis.removeEventListener("voiceschanged", done);
-        resolve();
-      };
-      window.speechSynthesis.addEventListener("voiceschanged", done);
-      window.setTimeout(done, 500);
-    });
+  const clean = String(text || "").trim();
+  if (!clean) return;
+
+  await unlockAllMediaPlayback().catch(() => undefined);
+  await ensureVoicesLoaded();
+
+  // iOS: cancel then wait before speak — immediate cancel+speak often silent
+  try {
+    window.speechSynthesis.cancel();
+    if (isLikelyIOS() || isTouchMobile()) {
+      await new Promise((r) => window.setTimeout(r, 60));
+      try {
+        window.speechSynthesis.resume();
+      } catch {
+        /* ignore */
+      }
+    }
+  } catch {
+    /* ignore */
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -72,35 +110,59 @@ async function speakWithSynthesis(
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(clean);
     utterance.lang = "en-US";
-    utterance.rate = Math.min(2, Math.max(0.5, rate));
+    utterance.volume = 1;
+    utterance.rate = Math.min(1.4, Math.max(0.55, rate));
     const voice = pickEnUsVoice();
     if (voice) utterance.voice = voice;
 
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      fn();
+    };
+
     const onAbort = () => {
-      window.speechSynthesis.cancel();
-      reject(new DOMException("Aborted", "AbortError"));
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        /* ignore */
+      }
+      finish(() => reject(new DOMException("Aborted", "AbortError")));
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
     utterance.onend = () => {
       signal?.removeEventListener("abort", onAbort);
-      activeUtterance = null;
       setTtsSpeaking(false);
-      resolve();
+      finish(() => resolve());
     };
     utterance.onerror = () => {
       signal?.removeEventListener("abort", onAbort);
-      activeUtterance = null;
       setTtsSpeaking(false);
-      reject(new Error("speechSynthesis failed"));
+      // On mobile, treat interrupt as soft success to avoid blocking UX
+      finish(() => resolve());
     };
 
-    activeUtterance = utterance;
-    window.speechSynthesis.cancel();
     setTtsSpeaking(true);
+    try {
+      // Chrome bug workaround: pause/resume keeps engine alive
+      window.speechSynthesis.pause();
+      window.speechSynthesis.resume();
+    } catch {
+      /* ignore */
+    }
     window.speechSynthesis.speak(utterance);
+
+    // Safety: some mobile browsers never fire onend
+    const guardMs = Math.min(20_000, Math.max(2500, clean.split(/\s+/).length * 450));
+    window.setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      setTtsSpeaking(false);
+      finish(() => resolve());
+    }, guardMs);
   });
 }
 
@@ -109,7 +171,8 @@ async function playMp3(
   rate: number,
   signal?: AbortSignal,
 ): Promise<void> {
-  // Probe with hard 2s timeout — slow CDN → fall back to speechSynthesis
+  await unlockAllMediaPlayback().catch(() => undefined);
+
   let res: Response;
   try {
     res = await fetchWithTimeout(url, MP3_FETCH_TIMEOUT_MS, {
@@ -130,7 +193,6 @@ async function playMp3(
     throw err;
   }
 
-  // Prefer streaming via Audio element for playback-rate support.
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
       reject(new DOMException("Aborted", "AbortError"));
@@ -139,6 +201,9 @@ async function playMp3(
 
     const audio = new Audio(url);
     audio.crossOrigin = "anonymous";
+    audio.setAttribute("playsinline", "true");
+    audio.setAttribute("webkit-playsinline", "true");
+    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
     audio.playbackRate = Math.min(2, Math.max(0.5, rate));
     activeAudio = audio;
 
@@ -193,7 +258,6 @@ export async function playSample(
     } catch (err) {
       const status = (err as { status?: number }).status;
       if (signal?.aborted) throw err;
-      // Fall through on 404 or any play/network failure.
       if (status && status !== 404) {
         console.warn("[tts] MP3 failed, falling back to speechSynthesis", err);
       }

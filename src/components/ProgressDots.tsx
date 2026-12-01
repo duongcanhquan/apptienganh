@@ -11,7 +11,7 @@ export function ProgressDots({
 }) {
   return (
     <div
-      className="relative flex items-center gap-0"
+      className="relative flex items-center gap-1.5"
       aria-label={`Câu ${current}/${total}`}
     >
       {Array.from({ length: total }, (_, i) => {
@@ -19,31 +19,25 @@ export function ProgressDots({
         const done = index < current;
         const active = index === current;
         return (
-          <div key={index} className="flex items-center">
-            {i > 0 ? (
-              <div className="relative h-1 w-5 overflow-hidden rounded-full bg-white/25 md:w-8">
-                <motion.div
-                  className="absolute inset-y-0 left-0 bg-gold-bright"
-                  initial={false}
-                  animate={{ width: done || active ? "100%" : "0%" }}
-                  transition={{ duration: 0.35 }}
-                />
-              </div>
-            ) : null}
-            <motion.span
-              className={`relative z-10 block h-3.5 w-3.5 rounded-full md:h-4 md:w-4 ${
-                done
-                  ? "bg-correct"
-                  : active
-                    ? "bg-gold-bright shadow-[0_0_12px_rgba(251,191,36,0.8)]"
-                    : "bg-white/40"
+          <div key={index} className="relative h-2.5 overflow-hidden rounded-full bg-white/30 md:h-3">
+            {active ? (
+              <motion.span
+                layoutId="sq-pill-progress"
+                className="absolute inset-y-0 left-0 rounded-full bg-[#FBBF24] shadow-[0_0_12px_rgba(251,191,36,0.75)]"
+                style={{ width: "100%" }}
+                transition={{ type: "spring", stiffness: 380, damping: 28 }}
+              />
+            ) : (
+              <span
+                className={`absolute inset-y-0 left-0 rounded-full ${
+                  done ? "w-full bg-emerald-400" : "w-0"
+                }`}
+              />
+            )}
+            <span
+              className={`block ${
+                done ? "w-8 md:w-10" : active ? "w-10 md:w-12" : "w-5 md:w-6"
               }`}
-              animate={active ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-              transition={
-                active
-                  ? { duration: 1.1, repeat: Infinity, ease: "easeInOut" }
-                  : undefined
-              }
             />
           </div>
         );

@@ -195,7 +195,7 @@ export function pickQuestions(params: {
   classroomSeed?: string;
 }): { questions: BankQuestion[]; adaptiveLevel: LevelId } {
   const count = params.count ?? DRAW_PER_ACT;
-  let adaptiveLevel = params.adaptiveLevel;
+  const adaptiveLevel = params.adaptiveLevel;
   const seedCode = normalizeClassroomSeed(params.classroomSeed ?? "");
   const actSeed = seedCode
     ? classroomActSeed(
@@ -245,15 +245,65 @@ export function pickQuestions(params: {
   };
 
   const selected: BankQuestion[] = [];
+  const used = new Set(params.usedIds);
+
+  /**
+   * Ordered relaxation — never crash / never return empty if the act still
+   * has unused cards. Prefer keeping topic, then level, then mode.
+   */
   const tryPools: Array<() => BankQuestion[]> = [
+    // 1) Strict filters
     () => pickFrom(params.level, false, 0),
+    // 2) Same level+mode, any topic
     () => pickFrom(params.level, true, 1),
+    // 3) Same topic, any difficulty, keep mode
+    () =>
+      fisherYatesShuffle(
+        allBankQuestions().filter((q) => {
+          if (q.act !== params.act || used.has(q.id)) return false;
+          if (params.topic !== "all" && q.topic !== params.topic) return false;
+          if (params.mode === "long-shadowing" && !matchesMode(q, params.mode)) {
+            return false;
+          }
+          return true;
+        }),
+        actSeed != null ? (actSeed + 3331) >>> 0 : undefined,
+      ),
+    // 4) Any topic, any difficulty, keep mode
+    () =>
+      fisherYatesShuffle(
+        allBankQuestions().filter((q) => {
+          if (q.act !== params.act || used.has(q.id)) return false;
+          if (params.mode === "long-shadowing" && !matchesMode(q, params.mode)) {
+            return false;
+          }
+          return true;
+        }),
+        actSeed != null ? (actSeed + 5557) >>> 0 : undefined,
+      ),
+    // 5) Same topic, ignore mode & level
+    () =>
+      fisherYatesShuffle(
+        allBankQuestions().filter((q) => {
+          if (q.act !== params.act || used.has(q.id)) return false;
+          if (params.topic !== "all" && q.topic !== params.topic) return false;
+          return true;
+        }),
+        actSeed != null ? (actSeed + 6661) >>> 0 : undefined,
+      ),
+    // 6) Act pool unused only
     () =>
       fisherYatesShuffle(
         allBankQuestions().filter(
-          (q) => q.act === params.act && !params.usedIds.includes(q.id),
+          (q) => q.act === params.act && !used.has(q.id),
         ),
         actSeed != null ? (actSeed + 7777) >>> 0 : undefined,
+      ),
+    // 7) Last resort — allow reuse within act (avoid white-screen / empty round)
+    () =>
+      fisherYatesShuffle(
+        allBankQuestions().filter((q) => q.act === params.act),
+        actSeed != null ? (actSeed + 8888) >>> 0 : undefined,
       ),
   ];
 
@@ -307,7 +357,7 @@ export function applyLogToSession(
     [skill]: session.skillScores[skill] + log.score,
   };
   const comboStreak = log.passed ? session.comboStreak + 1 : 0;
-  let next = updateAdaptiveAfterAnswer(
+  return updateAdaptiveAfterAnswer(
     {
       ...session,
       usedIds: [...session.usedIds, log.questionId],
@@ -318,7 +368,6 @@ export function applyLogToSession(
     },
     log.passed,
   );
-  return next;
 }
 
 export function promptTextForQuestion(q: BankQuestion): string {

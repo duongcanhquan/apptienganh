@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { generateGeminiJsonText, safeParseGeminiJson } from "@/lib/gemini";
 import type { SessionLog, SkillScores } from "@/types/game";
 
 export type EvaluateSessionRequest = {
@@ -80,7 +80,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     const compactLogs = sessionLogs.slice(-24).map((l) => ({
       id: l.questionId,
       act: l.act,
@@ -106,29 +105,10 @@ Yêu cầu JSON:
 
 Chỉ trả JSON với các khóa: overview, fixes, roadmap, weakWords.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: { responseMimeType: "application/json" },
-    });
-
-    const text = response.text?.trim() || "";
+    const text = await generateGeminiJsonText(apiKey, prompt);
     const fallback = heuristic(payload);
-    let parsed: Partial<EvaluateSessionResponse> = {};
-    try {
-      parsed = JSON.parse(text) as Partial<EvaluateSessionResponse>;
-    } catch {
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) {
-        try {
-          parsed = JSON.parse(match[0]) as Partial<EvaluateSessionResponse>;
-        } catch {
-          return NextResponse.json(fallback);
-        }
-      } else {
-        return NextResponse.json(fallback);
-      }
-    }
+    const parsed =
+      safeParseGeminiJson<Partial<EvaluateSessionResponse>>(text) ?? {};
 
     const fixes = Array.isArray(parsed.fixes)
       ? parsed.fixes.map((f) => String(f).trim()).filter(Boolean).slice(0, 3)

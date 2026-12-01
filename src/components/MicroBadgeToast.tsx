@@ -25,7 +25,7 @@ export function MicroBadgeToast({ badgeId, onDone }: Props) {
     <AnimatePresence>
       {badgeId && meta ? (
         <motion.div
-          key={badgeId + String(Date.now())}
+          key={badgeId}
           initial={{ opacity: 0, y: -16, x: 12, scale: 0.92 }}
           animate={{ opacity: 1, y: 0, x: 0, scale: 1 }}
           exit={{ opacity: 0, y: -10, scale: 0.95 }}

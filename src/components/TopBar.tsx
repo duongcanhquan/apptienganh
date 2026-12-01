@@ -1,8 +1,18 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import {
+  BookOpen,
+  Flame,
+  Heart,
+  HelpCircle,
+  Home,
+  Mic2,
+  Radio,
+  TowerControl,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { TopBarBrandMark } from "@/components/BrandLogos";
 import { ProgressDots } from "./ProgressDots";
 import { ACT_META, type RoundNumber } from "@/types/game";
 
@@ -15,6 +25,20 @@ type Props = {
   combo: number;
   fever?: boolean;
   onExit: () => void;
+  onHelp?: () => void;
+};
+
+const CHAPTER: Record<
+  RoundNumber,
+  { Icon: LucideIcon; badge: string }
+> = {
+  1: { Icon: Mic2, badge: "bg-sky-500/25 text-sky-50 ring-sky-300/50" },
+  2: {
+    Icon: TowerControl,
+    badge: "bg-teal-500/25 text-teal-50 ring-teal-300/50",
+  },
+  3: { Icon: BookOpen, badge: "bg-orange-500/25 text-orange-50 ring-orange-300/50" },
+  4: { Icon: Radio, badge: "bg-amber-400/30 text-amber-50 ring-amber-200/60" },
 };
 
 export function TopBar({
@@ -26,11 +50,15 @@ export function TopBar({
   combo,
   fever = false,
   onExit,
+  onHelp,
 }: Props) {
   const q = questionIndex + 1;
   const prev = useRef(score);
+  const prevShields = useRef(shields);
   const [delta, setDelta] = useState<number | null>(null);
+  const [broken, setBroken] = useState<number | null>(null);
   const meta = ACT_META[round];
+  const { Icon, badge } = CHAPTER[round];
 
   useEffect(() => {
     if (score > prev.current) {
@@ -42,49 +70,72 @@ export function TopBar({
     prev.current = score;
   }, [score]);
 
+  useEffect(() => {
+    if (shields < prevShields.current) {
+      setBroken(prevShields.current - 1);
+      const t = window.setTimeout(() => setBroken(null), 500);
+      prevShields.current = shields;
+      return () => window.clearTimeout(t);
+    }
+    prevShields.current = shields;
+  }, [shields]);
+
   return (
     <header
-      className={`relative z-20 flex shrink-0 items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-white shadow-xl md:px-5 md:py-3 ${
+      className={`relative z-20 flex h-11 shrink-0 items-center justify-between gap-1.5 rounded-xl border px-1.5 text-white shadow-lg md:h-12 md:gap-2 md:px-2.5 ${
         fever
-          ? "border-amber-300/80 bg-gradient-to-r from-amber-500 via-brand to-accent shadow-amber-500/40 animate-pulse"
-          : "border-white/20 bg-gradient-to-r from-brand to-brand-bright shadow-blue-900/25"
+          ? "border-amber-300/80 bg-gradient-to-r from-amber-500 via-[#1E4FA3] to-[#D32F2F] shadow-amber-500/40"
+          : "border-white/30 bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] shadow-blue-900/30"
       }`}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <TopBarBrandMark />
-          <button
-            type="button"
-            onClick={onExit}
-            className="btn-3d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-brand-dark bg-white text-sm font-bold text-brand shadow md:h-10 md:w-10"
-            aria-label="Thoát phiên"
-            title="Thoát"
-          >
-            ✕
-          </button>
-          <div className="min-w-0">
-            <p className="font-display truncate text-[11px] font-bold uppercase tracking-[0.12em] text-white/90 md:text-sm">
-              Chương {round}: {meta.name}
-            </p>
-            <div className="mt-1.5">
-              <ProgressDots current={q} total={totalQuestions} />
-            </div>
-          </div>
-        </div>
+      <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-1.5">
+        <button
+          type="button"
+          onClick={onExit}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-[#1E4FA3] shadow-sm transition hover:bg-red-50 hover:text-[#D32F2F] md:h-9 md:w-9"
+          aria-label="Về trang chủ"
+          title="Thoát"
+        >
+          <Home className="h-3.5 w-3.5" strokeWidth={2.4} />
+        </button>
+        <span
+          className={`inline-flex max-w-[40vw] items-center gap-1 truncate rounded-full px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide ring-1 md:max-w-none md:px-2.5 md:text-[11px] ${badge}`}
+        >
+          <Icon className="h-3 w-3 shrink-0" />
+          <span className="truncate">
+            Ch.{round}: {meta.name}
+          </span>
+        </span>
       </div>
 
-      <div className="relative flex items-center gap-1.5 md:gap-3">
-        <div
-          className="flex items-center gap-0.5 rounded-xl bg-white/15 px-2 py-1 backdrop-blur"
-          title="Khiên Tự Tin"
-        >
+      <div className="hidden shrink-0 sm:block">
+        <ProgressDots current={q} total={totalQuestions} />
+      </div>
+
+      <div className="relative flex flex-1 items-center justify-end gap-1 md:gap-1.5">
+        <div className="sm:hidden">
+          <ProgressDots current={q} total={totalQuestions} />
+        </div>
+
+        <div className="flex items-center gap-0.5 rounded-lg bg-white/15 px-1.5 py-0.5 backdrop-blur">
           {[0, 1, 2].map((i) => (
-            <span
+            <motion.span
               key={i}
-              className={`text-sm md:text-base ${i < shields ? "opacity-100" : "opacity-25 grayscale"}`}
+              animate={
+                broken === i
+                  ? { scale: [1, 1.35, 0.6], rotate: [0, -18, 12], opacity: [1, 1, 0.35] }
+                  : { scale: 1, opacity: 1 }
+              }
+              transition={{ duration: 0.45 }}
             >
-              🛡️
-            </span>
+              <Heart
+                className={`h-3.5 w-3.5 ${
+                  i < shields
+                    ? "fill-[#FB7185] text-[#E11D48]"
+                    : "fill-white/10 text-white/25"
+                }`}
+              />
+            </motion.span>
           ))}
         </div>
 
@@ -93,34 +144,43 @@ export function TopBar({
             key={combo}
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className={`rounded-xl px-2 py-1 text-center font-display text-xs font-black md:text-sm ${
-              fever
+            className={`flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 font-display text-[11px] font-black ${
+              fever || combo >= 3
                 ? "bg-amber-300 text-amber-950"
                 : "bg-white/20 text-white"
             }`}
           >
+            <Flame className="h-3 w-3 text-orange-600" />
             x{combo}
-            <span className="block text-[9px] font-bold uppercase tracking-wide opacity-80">
-              Combo
-            </span>
           </motion.div>
         ) : null}
 
-        <div className="rounded-xl bg-white/15 px-2.5 py-1 text-right backdrop-blur md:px-3">
-          <p className="text-[9px] uppercase tracking-wide text-white/70">Điểm</p>
-          <p className="font-display text-lg font-black leading-none md:text-xl">
+        <div className="rounded-lg bg-white/15 px-2 py-0.5 text-right backdrop-blur">
+          <p className="text-[8px] uppercase tracking-wide text-white/70">Điểm</p>
+          <p className="font-display text-sm font-black leading-none md:text-base">
             {score}
           </p>
         </div>
+
+        {onHelp ? (
+          <button
+            type="button"
+            onClick={onHelp}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
+            aria-label="Hướng dẫn nhanh"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
 
         <AnimatePresence>
           {delta != null ? (
             <motion.span
               key={delta + "-" + score}
               initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: -18 }}
+              animate={{ opacity: 1, y: -14 }}
               exit={{ opacity: 0 }}
-              className="pointer-events-none absolute -left-1 top-0 font-display text-lg font-black text-gold-bright drop-shadow"
+              className="pointer-events-none absolute right-8 top-0 font-display text-sm font-black text-[#FBBF24] drop-shadow"
             >
               +{delta}
             </motion.span>

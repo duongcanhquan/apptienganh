@@ -1,20 +1,21 @@
 # -*- coding: utf-8 -*-
 """
-Generate sample MP3 audio for Speak Quest questions via edge-tts.
+Generate sample MP3 audio for Speak Quest V4 via edge-tts.
 
 Voice: en-US-AriaNeural
-Input:  src/data/questions.json
+Input:  src/data/speak-quest-full-bank-v3.json  (fallback: questions.json)
 Output: output_audio/{id}.mp3
 
-Speak text by round:
-  Round 1–2: word
-  Round 3:   answer (missing word)
-  Round 4:   question
+Speak text by act:
+  Act 1–2: word (or longSentence if present and --prefer-long)
+  Act 3:   answer
+  Act 4:   sampleAnswer or situation
 
 Usage:
   pip install edge-tts
   python scripts/generate_audio.py
-  python scripts/generate_audio.py --force          # overwrite existing
+  python scripts/generate_audio.py --acts 1 2
+  python scripts/generate_audio.py --force
   python scripts/generate_audio.py --ids R1-01 R3-05
 """
 
@@ -33,23 +34,44 @@ except ImportError:
     sys.exit(1)
 
 ROOT = Path(__file__).resolve().parents[1]
-QUESTIONS_PATH = ROOT / "src" / "data" / "questions.json"
+BANK_V3 = ROOT / "src" / "data" / "speak-quest-full-bank-v3.json"
+BANK_LEGACY = ROOT / "src" / "data" / "questions.json"
 OUTPUT_DIR = ROOT / "output_audio"
 VOICE = "en-US-AriaNeural"
 
 
-def speak_text(question: dict) -> str | None:
-    round_no = question.get("round")
-    if round_no in (1, 2):
-        text = question.get("word")
-    elif round_no == 3:
+def load_questions() -> list[dict]:
+    path = BANK_V3 if BANK_V3.exists() else BANK_LEGACY
+    if not path.exists():
+        raise FileNotFoundError(f"Questions file not found: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    questions = data.get("questions") or []
+    if not questions:
+        raise ValueError(f"No questions in {path}")
+    print(f"Loaded {len(questions)} questions from {path.name}")
+    return questions
+
+
+def speak_text(question: dict, prefer_long: bool = False) -> str | None:
+    act = question.get("act") or question.get("round")
+    if act in (1, 2):
+        if prefer_long and question.get("longSentence"):
+            text = question.get("longSentence")
+        else:
+            text = question.get("word") or question.get("longSentence")
+    elif act == 3:
         text = question.get("answer")
-    elif round_no == 4:
-        text = question.get("question")
+    elif act == 4:
+        text = (
+            question.get("sampleAnswer")
+            or question.get("situation")
+            or question.get("question")
+        )
     else:
         text = (
             question.get("word")
             or question.get("answer")
+            or question.get("sampleAnswer")
             or question.get("question")
         )
     if not text or not str(text).strip():
@@ -66,23 +88,26 @@ async def generate(
     *,
     force: bool = False,
     ids: set[str] | None = None,
+    acts: set[int] | None = None,
     voice: str = VOICE,
+    prefer_long: bool = False,
+    concurrency: int = 4,
 ) -> None:
-    if not QUESTIONS_PATH.exists():
-        raise FileNotFoundError(f"Questions file not found: {QUESTIONS_PATH}")
-
-    data = json.loads(QUESTIONS_PATH.read_text(encoding="utf-8"))
-    questions = data.get("questions") or []
-    if not questions:
-        raise ValueError("No questions found in questions.json")
-
+    questions = load_questions()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    selected = [
-        q
-        for q in questions
-        if not ids or q.get("id") in ids
-    ]
+    selected = []
+    for q in questions:
+        qid = q.get("id")
+        if not qid:
+            continue
+        if ids and qid not in ids:
+            continue
+        act = q.get("act") or q.get("round")
+        if acts and act not in acts:
+            continue
+        selected.append(q)
+
     if ids:
         found = {q.get("id") for q in selected}
         missing = sorted(ids - found)
@@ -92,34 +117,31 @@ async def generate(
     ok = 0
     skipped = 0
     failed = 0
+    sem = asyncio.Semaphore(concurrency)
 
-    for q in selected:
+    async def one(q: dict) -> None:
+        nonlocal ok, skipped, failed
         qid = q.get("id")
-        if not qid:
-            failed += 1
-            print("Skip question without id", file=sys.stderr)
-            continue
-
-        text = speak_text(q)
+        text = speak_text(q, prefer_long=prefer_long)
         if not text:
             failed += 1
             print(f"[{qid}] no speakable text", file=sys.stderr)
-            continue
-
+            return
         out_path = OUTPUT_DIR / f"{qid}.mp3"
         if out_path.exists() and not force:
             skipped += 1
             print(f"[{qid}] exists, skip")
-            continue
+            return
+        async with sem:
+            try:
+                print(f"[{qid}] -> {out_path.name}: {text[:80]}")
+                await synthesize(text, out_path, voice)
+                ok += 1
+            except Exception as exc:  # noqa: BLE001
+                failed += 1
+                print(f"[{qid}] FAILED: {exc}", file=sys.stderr)
 
-        try:
-            print(f"[{qid}] → {out_path.name}: {text}")
-            await synthesize(text, out_path, voice)
-            ok += 1
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"[{qid}] FAILED: {exc}", file=sys.stderr)
-
+    await asyncio.gather(*(one(q) for q in selected))
     print(
         f"\nDone. generated={ok} skipped={skipped} failed={failed} "
         f"out={OUTPUT_DIR}"
@@ -130,28 +152,33 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate Speak Quest MP3 samples with edge-tts.",
     )
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--ids", nargs="+")
+    parser.add_argument("--acts", nargs="+", type=int, help="Only acts 1 2 3 4")
+    parser.add_argument("--voice", default=VOICE)
     parser.add_argument(
-        "--force",
+        "--prefer-long",
         action="store_true",
-        help="Overwrite existing MP3 files.",
+        help="Act 1–2: prefer longSentence when present",
     )
-    parser.add_argument(
-        "--ids",
-        nargs="+",
-        help="Only generate these question ids (e.g. R1-01 R4-12).",
-    )
-    parser.add_argument(
-        "--voice",
-        default=VOICE,
-        help=f"edge-tts voice name (default: {VOICE}).",
-    )
+    parser.add_argument("--concurrency", type=int, default=4)
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     ids = set(args.ids) if args.ids else None
-    asyncio.run(generate(force=args.force, ids=ids, voice=args.voice))
+    acts = set(args.acts) if args.acts else None
+    asyncio.run(
+        generate(
+            force=args.force,
+            ids=ids,
+            acts=acts,
+            voice=args.voice,
+            prefer_long=args.prefer_long,
+            concurrency=args.concurrency,
+        )
+    )
 
 
 if __name__ == "__main__":

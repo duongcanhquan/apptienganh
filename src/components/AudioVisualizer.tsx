@@ -23,7 +23,7 @@ export function AudioVisualizer({
         const center = (bars - 1) / 2;
         const dist = Math.abs(i - center) / Math.max(center, 1);
         const shape = 1 - dist * 0.45;
-        const pulse = active ? Math.sin(Date.now() / 120 + i) * 0.08 + 1 : 1;
+        const pulse = active ? Math.sin((level + i * 7) / 18) * 0.08 + 1 : 1;
         const h = Math.max(
           12,
           Math.round(level * shape * pulse * 0.7),

@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { generateGeminiJsonText } from "@/lib/gemini";
 import type { ActNumber, BankQuestion, LevelId, TopicId } from "@/types/game";
 
 type Body = {
@@ -134,17 +134,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     const prompt = `Generate ${payload.count} Speak Quest V3 questions for act ${payload.round}, topic ${payload.topic}, level ${payload.difficulty}.
 Return JSON { "questions": BankQuestion[] } matching fields: id, act, round, topic, level, points, keywords, word, ipa, meaning, syllableBreakdown, stressIndex, longSentence, blankSentence, clue, answer, grammarNote, questionType, situation, structureFormula, sampleAnswer, upgradeVocab, hintKeywords.
 Avoid ids: ${(payload.existingIds ?? []).join(", ")}`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: { responseMimeType: "application/json" },
-    });
-    const parsed = JSON.parse(response.text?.trim() || "{}") as {
+    const text = await generateGeminiJsonText(apiKey, prompt);
+    const parsed = JSON.parse(text || "{}") as {
       questions?: BankQuestion[];
     };
     const questions = (parsed.questions ?? []).slice(0, payload.count ?? 1);

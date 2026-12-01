@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { LyonMascot } from "@/components/LyonMascot";
-import { ScreenShell, Panel } from "@/components/ScreenShell";
+import { ScreenShell } from "@/components/ScreenShell";
 import { TopBar } from "@/components/TopBar";
-import { ConfirmHomeModal } from "@/components/ui/Modal";
+import { ConfirmHomeModal, Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 import { T1ListenRepeat } from "@/components/templates/T1ListenRepeat";
 import { T2FillWord } from "@/components/templates/T2FillWord";
 import { T3TalkRetry } from "@/components/templates/T3TalkRetry";
@@ -33,6 +33,9 @@ export function M4Question() {
     shields,
     comboStreak,
     feverMode,
+    openGuide,
+    showGuide,
+    closeGuide,
   } = useGame();
 
   const listening = lyonMood === "listening";
@@ -83,15 +86,35 @@ export function M4Question() {
   if (!currentQuestion) {
     return (
       <ScreenShell>
-        <Panel>Không có câu hỏi.</Panel>
+        <div className="sq-bento-card flex flex-col items-center gap-4 p-6 text-center">
+          <p className="font-display text-lg font-bold text-[#1E4FA3]">
+            Không có câu hỏi trong chương này
+          </p>
+          <p className="text-sm text-[#64748B]">
+            Bộ lọc quá chặt hoặc kho câu đã dùng hết. Hãy thoát về sảnh và chọn
+            lại chuyên ngành / độ khó.
+          </p>
+          <Button onClick={requestHome}>Về sảnh M0</Button>
+        </div>
+        <ConfirmHomeModal
+          open={showHomeConfirm}
+          onCancel={cancelHome}
+          onConfirm={confirmHome}
+        />
       </ScreenShell>
     );
   }
 
   const act = currentQuestion.act;
+  const lyonProps = {
+    state: lyonMood,
+    message: lyonSpeech,
+    audioLevel,
+    fever: feverMode,
+  };
 
   return (
-    <ScreenShell>
+    <ScreenShell className="!gap-0 md:!py-3">
       <TopBar
         round={currentRound}
         questionIndex={questionIndex}
@@ -100,21 +123,14 @@ export function M4Question() {
         combo={comboStreak}
         fever={feverMode}
         onExit={requestHome}
+        onHelp={openGuide}
       />
 
-      <Panel
-        className={`sq-scroll mt-3 flex min-h-0 flex-1 flex-col gap-4 ${
-          feverMode ? "rounded-[1.75rem] ring-4 ring-amber-300/80" : ""
-        } ${act === 4 ? "!bg-[#0B1226]/90 text-white" : ""}`}
+      <div
+        className={`mt-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[24px] border border-slate-200/80 bg-white/70 shadow-xl shadow-blue-900/5 backdrop-blur-sm md:mt-2.5 ${
+          feverMode ? "fever-frame ring-2 ring-amber-300/80" : ""
+        }`}
       >
-        <LyonMascot
-          state={lyonMood}
-          message={lyonSpeech}
-          size="sm"
-          audioLevel={audioLevel}
-          fever={feverMode}
-        />
-
         {act === 1 || act === 2 ? (
           <T1ListenRepeat
             key={currentQuestion.id}
@@ -123,6 +139,7 @@ export function M4Question() {
             onAttemptChange={setAttempt}
             onComplete={handleComplete}
             onListeningChange={handleListening}
+            lyon={lyonProps}
           />
         ) : null}
 
@@ -134,6 +151,7 @@ export function M4Question() {
             onAttemptChange={setAttempt}
             onComplete={handleComplete}
             onListeningChange={handleListening}
+            lyon={lyonProps}
           />
         ) : null}
 
@@ -144,15 +162,34 @@ export function M4Question() {
             onComplete={handleComplete}
             onListeningChange={handleListening}
             onLyonMessage={(mood, message) => setLyon(mood, message)}
+            lyon={lyonProps}
           />
         ) : null}
-      </Panel>
+      </div>
 
       <ConfirmHomeModal
         open={showHomeConfirm}
         onCancel={cancelHome}
         onConfirm={confirmHome}
       />
+
+      <Modal
+        open={showGuide}
+        title="Hướng dẫn nhanh"
+        onClose={closeGuide}
+        actions={
+          <Button onClick={closeGuide} className="w-full sm:w-auto">
+            Đã hiểu
+          </Button>
+        }
+      >
+        <ul className="list-disc space-y-1.5 pl-5 text-left text-sm text-[#475569]">
+          <li>Nghe mẫu → bấm mic đỏ → nói rõ ràng.</li>
+          <li>Slow-Mo / Bí kíp / Đổi câu: mỗi loại 1 lần/phiên.</li>
+          <li>Mic lỗi ×2: dùng nút Tự chấm dự phòng bên phải.</li>
+          <li>3 trái tim = Khiên Tự Tin; Combo ≥3 bật Fever Mode.</li>
+        </ul>
+      </Modal>
     </ScreenShell>
   );
 }

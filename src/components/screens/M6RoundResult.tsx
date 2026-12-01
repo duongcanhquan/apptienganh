@@ -4,9 +4,9 @@ import { FeedbackStars } from "@/components/FeedbackStars";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
-import { GameCard } from "@/components/ui/GameCard";
 import { useGame } from "@/context/GameContext";
 import { ROUND_LEVEL, ROUND_MAX } from "@/lib/scoring";
+import { ACT_META } from "@/types/game";
 
 export function M6RoundResult() {
   const {
@@ -24,45 +24,68 @@ export function M6RoundResult() {
     Math.min(3, Math.round((roundScore / max) * 3)),
   ) as 0 | 1 | 2 | 3;
   const isLast = currentRound >= 4;
+  const nextRound = Math.min(4, currentRound + 1);
+  const meta = ACT_META[currentRound];
 
   return (
     <ScreenShell>
-      <div className="sq-scroll flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center">
-        <GameCard className="w-full max-w-xl !bg-gradient-to-br !from-brand !to-brand-bright text-white">
-          <p className="font-display text-xs font-bold uppercase tracking-[0.2em] text-white/70">
-            Chương {currentRound} · {ROUND_LEVEL[currentRound]}
-          </p>
-          <h2 className="font-display mt-2 text-3xl font-black md:text-5xl">
-            Kết thúc chương
-          </h2>
-        </GameCard>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
+        <div className="sq-bento-card flex w-full max-w-3xl flex-col overflow-hidden p-3 md:flex-row md:items-center md:gap-5 md:p-5">
+          <div className="flex shrink-0 flex-col items-center gap-2 md:w-[38%]">
+            <FeedbackStars count={stars} compact />
+            <LyonMascot
+              state={lyonMood === "idle" ? "celebrate" : lyonMood}
+              message={lyonSpeech}
+              size="md"
+            />
+          </div>
 
-        <FeedbackStars count={stars} />
+          <div className="mt-2 flex min-w-0 flex-1 flex-col items-center text-center md:mt-0 md:items-start md:text-left">
+            <div className="w-full rounded-xl bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] px-3 py-2.5 text-white shadow-md">
+              <p className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+                Chương {currentRound} · {ROUND_LEVEL[currentRound]}
+              </p>
+              <h2 className="font-display mt-0.5 text-xl font-extrabold md:text-2xl">
+                {meta.name} hoàn thành!
+              </h2>
+            </div>
 
-        <p className="font-display text-3xl font-black text-brand md:text-4xl">
-          {roundScore}
-          <span className="text-xl text-ink/40"> / {max}</span>
-        </p>
+            <p className="font-display mt-3 text-3xl font-black text-[#1E4FA3] md:text-4xl">
+              {roundScore}
+              <span className="text-base text-[#94A3B8]"> / {max}</span>
+            </p>
 
-        <LyonMascot state={lyonMood} message={lyonSpeech} />
+            {!isLast ? (
+              <p className="mt-1.5 max-w-sm text-xs text-[#64748B]">
+                Tiếp theo mở thẻ năng lực Roguelike, rồi vào Chương {nextRound}.
+              </p>
+            ) : (
+              <p className="mt-1.5 max-w-sm text-xs text-[#64748B]">
+                Bạn đã hoàn thành 4 chương — xem phiếu đánh giá tổng kết.
+              </p>
+            )}
 
-        {!isLast ? (
-          <p className="max-w-md text-sm text-ink/60">
-            Chơi tiếp để mở màn chọn thẻ năng lực Roguelike (1 trong 3 lá bài).
-          </p>
-        ) : null}
-
-        <div className="flex flex-wrap justify-center gap-3">
-          {isLast ? (
-            <Button onClick={stopAfterRound}>Xem tổng kết</Button>
-          ) : (
-            <>
-              <Button onClick={continueAfterRound}>▶ Chọn Boon &amp; chơi tiếp</Button>
-              <Button variant="secondary" onClick={stopAfterRound}>
-                ■ Dừng lại
-              </Button>
-            </>
-          )}
+            <div className="mt-3 flex w-full flex-col gap-2 sm:flex-row">
+              {isLast ? (
+                <Button onClick={stopAfterRound} className="min-w-44">
+                  Xem Phiếu Điểm →
+                </Button>
+              ) : (
+                <>
+                  <Button onClick={continueAfterRound} className="min-w-44">
+                    Tiếp tục Chương {nextRound} →
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={stopAfterRound}
+                    className="min-w-40 border-slate-300 bg-white text-[#475569]"
+                  >
+                    Dừng &amp; Xem Phiếu
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </ScreenShell>

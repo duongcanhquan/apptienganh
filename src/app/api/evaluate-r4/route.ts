@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { generateGeminiJsonText, safeParseGeminiJson } from "@/lib/gemini";
 
 export type EvaluateR4Request = {
   question: string;
@@ -151,7 +151,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     const prompt = `You are Lyon, a friendly English speaking coach for Vietnamese college students.
 Score the student's spoken answer for Round 4 of Speak Quest (Expression Ladder — 3 tiers).
 
@@ -175,29 +174,11 @@ Also return a 3-tier Expression Ladder:
 
 Return ONLY JSON with keys: step1Score, weakWords, correctedSentence, lyonFeedback, userSaid, grammarFixed, nativeProVersion, nativeWhy.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      },
-    });
-
-    const text = response.text?.trim() || "";
-    let parsed: Partial<EvaluateR4Response> = {};
-    try {
-      parsed = JSON.parse(text) as Partial<EvaluateR4Response>;
-    } catch {
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) {
-        try {
-          parsed = JSON.parse(match[0]) as Partial<EvaluateR4Response>;
-        } catch {
-          return NextResponse.json(heuristicEvaluate(payload));
-        }
-      } else {
-        return NextResponse.json(heuristicEvaluate(payload));
-      }
+    const text = await generateGeminiJsonText(apiKey, prompt);
+    const parsed =
+      safeParseGeminiJson<Partial<EvaluateR4Response>>(text) ?? null;
+    if (!parsed) {
+      return NextResponse.json(heuristicEvaluate(payload));
     }
 
     const weakWords = asStringArray(parsed.weakWords, 2);

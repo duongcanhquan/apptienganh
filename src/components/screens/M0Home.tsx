@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
-  EQuestAffiliationBar,
-  HomeBrandHeader,
-} from "@/components/BrandLogos";
+  ArrowRight,
+  Briefcase,
+  Building2,
+  Check,
+  Coffee,
+  Cpu,
+  GraduationCap,
+  HelpCircle,
+  Mic,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Utensils,
+  Video,
+  Zap,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { HomeBrandHeader } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
-import { ScreenShell, Panel } from "@/components/ScreenShell";
+import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useGame } from "@/context/GameContext";
@@ -14,6 +29,7 @@ import {
   assessHardwareGate,
   copyTextToClipboard,
 } from "@/lib/mediaHardware";
+import { unlockAllMediaPlayback } from "@/lib/mobileMedia";
 import { unlockAudio } from "@/lib/sfx";
 import {
   LEVEL_OPTIONS,
@@ -23,6 +39,16 @@ import {
   type SentenceMode,
   type TopicFilter,
 } from "@/types/game";
+
+const TOPIC_ICONS: Record<TopicFilter, LucideIcon> = {
+  all: Sparkles,
+  general: Coffee,
+  campus: GraduationCap,
+  interview: Briefcase,
+  office: Building2,
+  hospitality: Utensils,
+  tech: Cpu,
+};
 
 export function M0Home() {
   const {
@@ -62,9 +88,11 @@ export function M0Home() {
   useEffect(() => {
     const gate = assessHardwareGate();
     if (!gate.ok) {
-      setWebViewMsg(gate.messageVi);
-      setShowWebViewHelp(true);
-      setLyon("encourage", gate.messageVi);
+      queueMicrotask(() => {
+        setWebViewMsg(gate.messageVi);
+        setShowWebViewHelp(true);
+        setLyon("encourage", gate.messageVi);
+      });
     }
   }, [setLyon]);
 
@@ -73,6 +101,9 @@ export function M0Home() {
     setDeviceMsg(null);
     let mic = false;
     let cam = false;
+    // Unlock playback in the same tap that grants mic (needed for iPhone TTS later)
+    await unlockAllMediaPlayback().catch(() => undefined);
+    unlockAudio();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
@@ -80,13 +111,18 @@ export function M0Home() {
       });
       mic = stream.getAudioTracks().length > 0;
       cam = stream.getVideoTracks().length > 0;
+      // Release immediately so Web Speech can own the mic in-game
       stream.getTracks().forEach((t) => t.stop());
+      const gate = assessHardwareGate();
+      const speechNote = gate.speechOk
+        ? ""
+        : " · Nhận dạng giọng nói hạn chế — dùng Tự chấm nếu cần.";
       setDeviceMsg(
-        mic && cam
+        (mic && cam
           ? "Mic & Camera sẵn sàng!"
           : mic
             ? "Mic OK — Camera chưa có."
-            : "Chưa truy cập được thiết bị.",
+            : "Chưa truy cập được thiết bị.") + speechNote,
       );
     } catch {
       try {
@@ -95,7 +131,9 @@ export function M0Home() {
         });
         mic = audioOnly.getAudioTracks().length > 0;
         audioOnly.getTracks().forEach((t) => t.stop());
-        setDeviceMsg("Mic OK — Camera bị từ chối (Round 4 vẫn có thể thử sau).");
+        setDeviceMsg(
+          "Mic OK — Camera bị từ chối (Round 4 vẫn có thể thử sau).",
+        );
       } catch {
         setDeviceMsg("Không mở được Mic. Hãy cho phép quyền trình duyệt.");
         const gate = assessHardwareGate();
@@ -152,12 +190,8 @@ export function M0Home() {
     }
   };
 
-  const chip = (active: boolean) =>
-    `rounded-full border px-3 py-1.5 text-xs font-semibold transition md:text-sm ${
-      active
-        ? "border-brand bg-brand text-white shadow"
-        : "border-brand/20 bg-white/80 text-ink/70 hover:border-brand/40"
-    }`;
+  const pillBtn =
+    "inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1E4FA3] shadow-sm transition hover:bg-[#EFF6FF] md:px-3 md:text-xs";
 
   return (
     <ScreenShell>
@@ -167,172 +201,249 @@ export function M0Home() {
             <button
               type="button"
               onClick={() => setShowLookup(true)}
-              className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
+              className={pillBtn}
             >
-              Tra cứu Mã Phiếu
+              <Search className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">Tra cứu Mã Phiếu</span>
+              <span className="sm:hidden">Tra cứu</span>
             </button>
-            <button
-              type="button"
-              onClick={newSession}
-              className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
-              title="Xóa usedIds & bắt đầu phiên mới"
-            >
-              Phiên mới
+            <button type="button" onClick={newSession} className={pillBtn}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              <span className="hidden sm:inline">Phiên mới</span>
             </button>
             <button
               type="button"
               onClick={openGuide}
-              className="btn-3d flex h-11 w-11 items-center justify-center rounded-full border-brand-dark bg-gradient-to-b from-brand-bright to-brand text-xl font-black text-white shadow-lg"
+              className="btn-3d flex h-9 w-9 items-center justify-center rounded-full border-[#163D80] bg-gradient-to-b from-[#2563EB] to-[#1E4FA3] text-white shadow-md md:h-10 md:w-10"
               aria-label="Hướng dẫn"
             >
-              ?
+              <HelpCircle className="h-5 w-5" />
             </button>
           </>
         }
       />
 
-      <Panel className="sq-scroll mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2">
-        <div className="flex justify-center">
-          <LyonMascot state={lyonMood} message={lyonSpeech} size="md" />
-        </div>
-
-        <section>
-          <p className="mb-2 font-display text-xs font-bold uppercase tracking-wider text-ink/50">
-            Lĩnh vực
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {TOPIC_OPTIONS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={chip(topic === t.id)}
-                onClick={() => setTopic(t.id as TopicFilter)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 font-display text-xs font-bold uppercase tracking-wider text-ink/50">
-            Cấp độ
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {LEVEL_OPTIONS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={chip(level === t.id)}
-                onClick={() => setLevel(t.id as LevelFilter)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 font-display text-xs font-bold uppercase tracking-wider text-ink/50">
-            Chế độ câu
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {MODE_OPTIONS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id as SentenceMode)}
-                className={`rounded-2xl border px-3 py-3 text-left transition ${
-                  mode === m.id
-                    ? "border-accent bg-accent/10 shadow"
-                    : "border-ink/10 bg-white/70"
-                }`}
-              >
-                <span className="font-display text-sm font-bold text-ink">
-                  {m.label}
-                </span>
-                <span className="mt-0.5 block text-[11px] text-ink/55">
-                  {m.hint}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-brand/15 bg-white/80 px-3 py-3">
-          <p className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-ink/50">
-            Mã đề lớp học (4 số)
-          </p>
-          <p className="mb-2 text-[11px] text-ink/50">
-            Cùng mã → cùng 16 câu trên mọi máy (không cần phòng chơi realtime).
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="4821"
-              value={classroomSeed}
-              onChange={(e) => setClassroomSeed(e.target.value)}
-              className="w-24 rounded-xl border border-ink/10 bg-white px-3 py-2 font-mono text-center text-lg font-bold tracking-[0.2em] outline-none ring-brand focus:ring-2"
-              aria-label="Mã đề lớp học"
+      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
+        {/* Left — Lyon stage */}
+        <section className="sq-mobile-home-lyon relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/45 shadow-xl shadow-blue-900/10 lg:col-span-5">
+          <div className="pointer-events-none absolute left-1/2 top-6 h-28 w-28 -translate-x-1/2 rounded-full bg-[#FBBF24]/30 blur-2xl md:h-36 md:w-36" />
+          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-2 py-1.5 md:px-4 md:py-2">
+            <LyonMascot
+              state={lyonMood}
+              message={lyonSpeech}
+              size="md"
+              className="animate-sq-breathe"
             />
-            <button
-              type="button"
-              onClick={rollClassroomSeed}
-              className="rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-xs font-bold text-brand"
-            >
-              Sinh mã
-            </button>
-            {classroomSeed ? (
-              <span className="text-xs font-semibold text-correct">
-                Đang dùng · {classroomSeed}
-              </span>
-            ) : (
-              <span className="text-xs text-ink/45">Để trống = tự sinh khi bắt đầu</span>
-            )}
+          </div>
+
+          <div className="mx-2 mb-2 rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur md:mx-3 md:mb-3 md:p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold md:text-sm">
+                <span className="inline-flex items-center gap-1.5 text-[#0F172A]">
+                  <Mic className="h-4 w-4 text-[#1E4FA3]" aria-hidden />
+                  Mic
+                  <span
+                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      micReady
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                        : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        micReady ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    />
+                    {micReady ? "Sẵn sàng" : "Chưa bật"}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[#0F172A]">
+                  <Video className="h-4 w-4 text-[#1E4FA3]" aria-hidden />
+                  Camera
+                  <span
+                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      cameraReady
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                        : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        cameraReady ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    />
+                    {cameraReady ? "Sẵn sàng" : "Chưa bật"}
+                  </span>
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={checking}
+                onClick={() => void checkDevices()}
+                className="btn-3d rounded-xl border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-[#1E4FA3] shadow-sm disabled:opacity-50 md:text-xs"
+              >
+                {checking ? "Đang kiểm tra…" : "Test Mic & Gương soi"}
+              </button>
+            </div>
+            {deviceMsg ? (
+              <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
+                {deviceMsg}
+              </p>
+            ) : null}
+            {usedIds.length > 0 ? (
+              <p className="mt-1 text-[10px] text-[#64748B]">
+                Đã hỏi {usedIds.length} câu trong phiên này
+              </p>
+            ) : null}
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/70 bg-white/75 px-3 py-2.5">
-          <div className="text-xs text-ink/65 md:text-sm">
-            Mic {micReady ? "✅" : "—"} · Camera {cameraReady ? "✅" : "—"}
-            {usedIds.length > 0 ? (
-              <span className="ml-2 text-brand">
-                · Đã hỏi {usedIds.length} câu trong phiên
-              </span>
-            ) : null}
-            {deviceMsg ? (
-              <span className="mt-1 block text-correct">{deviceMsg}</span>
-            ) : null}
+        {/* Right — challenge config */}
+        <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-4 lg:col-span-7">
+          <div className="min-h-0 flex-1 space-y-2 overflow-hidden md:space-y-3">
+            <div>
+              <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                1 · Lĩnh vực chuyên ngành
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {TOPIC_OPTIONS.map((t) => {
+                  const Icon = TOPIC_ICONS[t.id as TopicFilter] ?? Sparkles;
+                  const active = topic === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setTopic(t.id as TopicFilter)}
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition md:text-xs ${
+                        active
+                          ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
+                          : "border border-slate-200 bg-white text-[#475569] hover:border-[#93C5FD] hover:bg-[#E8F1FF]"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden />
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+              <div>
+                <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                  2a · Cấp độ
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {LEVEL_OPTIONS.map((t) => {
+                    const active = level === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setLevel(t.id as LevelFilter)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition md:text-xs ${
+                          active
+                            ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
+                            : "border border-slate-200 bg-white text-[#475569] hover:bg-[#E8F1FF]"
+                        }`}
+                      >
+                        {t.id === "adaptive" ? (
+                          <Zap className="h-3.5 w-3.5 text-[#FBBF24]" aria-hidden />
+                        ) : null}
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                  2b · Chế độ câu
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {MODE_OPTIONS.map((m) => {
+                    const active = mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMode(m.id as SentenceMode)}
+                        className={`relative rounded-xl border-2 px-2 py-1.5 text-left transition md:px-2.5 ${
+                          active
+                            ? "border-[#1E4FA3] bg-blue-50/70 shadow-sm"
+                            : "border-slate-200 bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        {active ? (
+                          <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1E4FA3] text-white">
+                            <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                          </span>
+                        ) : null}
+                        <span className="font-display text-[11px] font-bold text-[#0B1220] md:text-xs">
+                          {m.label}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] leading-snug text-[#64748B]">
+                          {m.hint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
-          <button
-            type="button"
-            disabled={checking}
-            onClick={() => void checkDevices()}
-            className="rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-xs font-bold text-brand disabled:opacity-50"
-          >
-            {checking ? "Đang kiểm tra…" : "Kiểm tra Mic/Camera"}
-          </button>
-        </div>
 
-        <Button
-          onClick={() => {
-            unlockAudio();
-            const gate = assessHardwareGate();
-            if (!gate.ok) {
-              setWebViewMsg(gate.messageVi);
-              setShowWebViewHelp(true);
-              return;
-            }
-            startGame();
-          }}
-          className="btn-3d mx-auto mt-auto min-h-14 w-full max-w-md border-b-4 border-[#9a1f1f] bg-gradient-to-b from-[#f04343] to-[#D32F2F] text-lg font-black tracking-wide shadow-xl shadow-rose-900/25 md:text-xl"
-        >
-          BẮT ĐẦU BÀI TEST
-        </Button>
+          <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-2 sm:flex-row sm:items-end sm:gap-3">
+            <div className="min-w-0 sm:w-[36%]">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                Mã đề lớp
+              </p>
+              <div className="flex items-center gap-1.5">
+                <input
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="4821"
+                  value={classroomSeed}
+                  onChange={(e) => setClassroomSeed(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-center text-sm font-bold tracking-[0.2em] text-[#0B1220] outline-none ring-[#1E4FA3] focus:bg-white focus:ring-2"
+                  aria-label="Mã đề lớp học"
+                />
+                <button
+                  type="button"
+                  onClick={rollClassroomSeed}
+                  className="btn-3d flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-slate-300 bg-white text-[#1E4FA3] shadow-sm"
+                  title="Sinh mã ngẫu nhiên"
+                  aria-label="Sinh mã ngẫu nhiên"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
 
-        <EQuestAffiliationBar className="mt-1" />
-      </Panel>
+            <Button
+              onClick={() => {
+                unlockAudio();
+                void unlockAllMediaPlayback();
+                const gate = assessHardwareGate();
+                if (!gate.ok) {
+                  setWebViewMsg(gate.messageVi);
+                  setShowWebViewHelp(true);
+                  return;
+                }
+                if (gate.messageVi && !gate.speechOk) {
+                  setDeviceMsg(gate.messageVi);
+                }
+                startGame();
+              }}
+              className="btn-shimmer min-h-11 flex-1 border-b-4 border-[#123A7A] bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] text-sm font-black tracking-wide shadow-xl shadow-blue-900/25 hover:scale-[1.01] md:text-base"
+            >
+              BẮT ĐẦU BÀI TEST
+              <ArrowRight className="h-5 w-5" aria-hidden />
+            </Button>
+          </div>
+        </section>
+      </div>
 
       <Modal
         open={showGuide}
@@ -344,7 +455,7 @@ export function M0Home() {
           </Button>
         }
       >
-        <ul className="list-disc space-y-2 pl-5 text-left text-sm">
+        <ul className="list-disc space-y-2 pl-5 text-left text-sm text-[#475569]">
           <li>Không đăng nhập — tiến trình lưu sessionStorage (mất khi đóng tab).</li>
           <li>Mã đề lớp 4 số: cùng mã → cùng 16 câu trên mọi máy trong lớp.</li>
           <li>Chấm điểm lai: điểm cục bộ tức thì + Gemini bổ sung âm vị/ngữ điệu.</li>
@@ -372,8 +483,10 @@ export function M0Home() {
           </>
         }
       >
-        <p className="text-left text-sm leading-relaxed">{webViewMsg}</p>
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-left text-sm text-ink/70">
+        <p className="text-left text-sm leading-relaxed text-[#475569]">
+          {webViewMsg}
+        </p>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-left text-sm text-[#64748B]">
           <li>Chạm menu ⋯ trong Zalo/Facebook/TikTok.</li>
           <li>Chọn “Mở bằng trình duyệt” (Chrome/Safari).</li>
           <li>Cho phép Micro & Camera, rồi bắt đầu lại bài test.</li>
@@ -393,17 +506,17 @@ export function M0Home() {
           </Button>
         }
       >
-        <p className="mb-3 text-left text-sm text-ink/65">
+        <p className="mb-3 text-left text-sm text-[#475569]">
           Nhập mã dạng <strong>SQ-VMH-XXXX</strong> in trên phiếu PNG / email.
         </p>
         <input
-          className="w-full rounded-xl border border-ink/10 bg-white px-3 py-2 font-mono text-sm uppercase outline-none ring-brand focus:ring-2"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm uppercase outline-none ring-[#1E4FA3] focus:ring-2"
           placeholder="SQ-VMH-XXXX"
           value={lookupCode}
           onChange={(e) => setLookupCode(e.target.value)}
         />
         {lookupResult ? (
-          <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-brand-soft/80 p-3 text-left text-sm text-ink">
+          <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-[#EFF6FF] p-3 text-left text-sm text-[#0F172A]">
             {lookupResult}
           </pre>
         ) : null}

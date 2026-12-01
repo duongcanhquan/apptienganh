@@ -5,13 +5,12 @@ import { FlipTipCard } from "@/components/FlipTipCard";
 import { HeardBanner } from "@/components/HeardBanner";
 import { HoldItOverlay } from "@/components/HoldItOverlay";
 import { LivePromptHighlight } from "@/components/LivePromptHighlight";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
-import { MicButton } from "@/components/MicButton";
+import { LyonMascot, type LyonState } from "@/components/LyonMascot";
 import { PitchWaveVisualizer } from "@/components/PitchWaveVisualizer";
+import { PlayBottomDock } from "@/components/PlayBottomDock";
 import { PowerUpBar } from "@/components/PowerUpBar";
 import { SyllableBubbles } from "@/components/SyllableBubbles";
 import { ThoughtChunkPractice } from "@/components/ThoughtChunkPractice";
-import { Button } from "@/components/ui/Button";
 import { GameCard } from "@/components/ui/GameCard";
 import { useGame } from "@/context/GameContext";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -27,6 +26,7 @@ import {
 import { extractWrongWords } from "@/lib/sessionEngine";
 import { playRetry } from "@/lib/sfx";
 import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
+import { shouldAvoidParallelMicCapture, isTouchMobile } from "@/lib/mobileMedia";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
 
@@ -36,6 +36,12 @@ type Props = {
   onAttemptChange: (attempt: 1 | 2) => void;
   onComplete: (result: ScoreOutcome) => void;
   onListeningChange: (listening: boolean) => void;
+  lyon?: {
+    state: LyonState;
+    message?: string;
+    audioLevel?: number;
+    fever?: boolean;
+  };
 };
 
 export function T1ListenRepeat({
@@ -44,13 +50,14 @@ export function T1ListenRepeat({
   onAttemptChange,
   onComplete,
   onListeningChange,
+  lyon,
 }: Props) {
   const {
     mode,
     powerUps,
-    useSlowMo,
-    useTip,
-    useSwap,
+    spendSlowMo,
+    spendTip,
+    spendSwap,
     boons,
     pushIntonation,
     enrichLastResult,
@@ -58,6 +65,8 @@ export function T1ListenRepeat({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [showTip, setShowTip] = useState(false);
+  /** In standard mode users can still practice the sample sentence */
+  const [focusSentence, setFocusSentence] = useState(false);
   const [mirror, setMirror] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [holdIt, setHoldIt] = useState<{
@@ -77,7 +86,9 @@ export function T1ListenRepeat({
 
   const word = question.word ?? "";
   const isRound2 = question.round === 2;
-  const longMode = mode === "long-shadowing" && Boolean(question.longSentence);
+  const hasSentence = Boolean(question.longSentence);
+  const longMode =
+    (mode === "long-shadowing" || focusSentence) && hasSentence;
   const speakTarget = longMode ? question.longSentence! : word;
   const parts = question.syllableBreakdown?.length
     ? question.syllableBreakdown
@@ -297,30 +308,43 @@ export function T1ListenRepeat({
     slowRef.current = false;
     setShowTip(false);
     setStatus(null);
+    setFocusSentence(mode === "long-shadowing" && Boolean(question.longSentence));
     speech.reset();
     stopSpeaking();
     const ac = new AbortController();
     (async () => {
+      // Mobile browsers block autoplay outside the tap gesture — ask user to tap Listen
+      if (isTouchMobile()) {
+        setStatus("Chạm «Nghe từ» / «Nghe câu mẫu» rồi bấm mic đỏ để nói.");
+        setBusy(false);
+        return;
+      }
       setBusy(true);
       try {
         const rate = isRound2 ? 0.75 : 1;
-        if (longMode) {
-          await playText(speakTarget, { rate: 0.85, signal: ac.signal });
-        } else {
+        if (word) {
           await playSample(question.id, word, { rate, signal: ac.signal });
         }
+        if (question.longSentence && !ac.signal.aborted) {
+          await playText(question.longSentence, {
+            rate: mode === "long-shadowing" ? 0.85 : 0.95,
+            signal: ac.signal,
+          });
+        }
       } catch {
-        /* abort */
+        /* abort / autoplay blocked */
       } finally {
         if (!ac.signal.aborted) setBusy(false);
       }
     })();
+    const micRec = micRecRef.current;
     return () => {
       ac.abort();
       stopSpeaking();
+      void micRec.stop().catch(() => undefined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question.id]);
+  }, [question.id, mode]);
 
   useEffect(() => {
     if (!mirror) {
@@ -357,185 +381,282 @@ export function T1ListenRepeat({
     return () => stopMediaStream(stream);
   }, [stream]);
 
+  useEffect(() => {
+    if (speech.listening) return;
+    // Release Gemini mic clip when recognition ends without a final (timeout/error)
+    void micRecRef.current.stop().catch(() => undefined);
+  }, [speech.listening]);
+
   const toggleMic = () => {
     if (busy) return;
     if (speech.listening) {
       speech.stop();
+      void micRecRef.current.stop().catch(() => undefined);
       return;
     }
     stopSpeaking();
     setHoldIt(null);
+    setStatus(null);
     listenStartedAtRef.current = Date.now();
-    if (isRound2) void micRecRef.current.start();
+    // Parallel MicRecorder steals the mic from Web Speech on phones — skip on mobile
+    if (isRound2 && !shouldAvoidParallelMicCapture()) {
+      void micRecRef.current.start();
+    }
     speech.start();
   };
 
-  const playModel = async (rate = 1) => {
+  const playWordModel = async (rate = 1) => {
     setBusy(true);
+    setStatus(null);
     try {
-      if (longMode) await playText(speakTarget, { rate });
-      else await playSample(question.id, word, { rate });
+      await playSample(question.id, word || speakTarget, { rate });
+    } catch {
+      setStatus("Không phát được mẫu — thử lại nút Nghe từ.");
     } finally {
       setBusy(false);
     }
   };
 
+  const playSentenceModel = async (rate = 0.95) => {
+    if (!question.longSentence) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await playText(question.longSentence, { rate });
+    } catch {
+      setStatus("Không phát được câu mẫu — thử lại nút Nghe câu.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const playModel = async (rate = 1) => {
+    if (longMode && question.longSentence) {
+      await playSentenceModel(rate);
+      return;
+    }
+    await playWordModel(rate);
+  };
+
   return (
-    <div className="relative flex flex-col items-center gap-3 text-center">
-      <PowerUpBar
-        slowMo={powerUps.slowMo}
-        tip={powerUps.tip}
-        swap={powerUps.swap}
-        disabled={busy}
-        onSlowMo={() => {
-          if (!useSlowMo()) return;
-          slowRef.current = true;
-          void playModel(0.65);
-        }}
-        onTip={() => {
-          if (!useTip()) return;
-          setShowTip(true);
-        }}
-        onSwap={() => {
-          useSwap();
-        }}
-      />
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 px-2 pt-1.5 md:px-2.5">
+        <PowerUpBar
+          slowMo={powerUps.slowMo}
+          tip={powerUps.tip}
+          swap={powerUps.swap}
+          disabled={busy}
+          onSlowMo={() => {
+            if (!spendSlowMo()) return;
+            slowRef.current = true;
+            void playModel(0.65);
+          }}
+          onTip={() => {
+            if (!spendTip()) return;
+            setShowTip(true);
+          }}
+          onSwap={() => {
+            spendSwap();
+          }}
+        />
+      </div>
 
-      <GameCard className="relative w-full max-w-3xl" glow="none">
-        <button
-          type="button"
-          onClick={() => setMirror((v) => !v)}
-          className="absolute right-3 top-3 rounded-full bg-brand/10 px-2.5 py-1 text-[11px] font-bold text-brand"
-        >
-          {mirror ? "Tắt gương" : "Gương khẩu hình"}
-        </button>
-
-        {mirror ? (
-          <div className="mb-3 flex justify-end">
-            <video
-              ref={videoRef}
-              muted
-              playsInline
-              className="h-24 w-24 rounded-full border-2 border-white object-cover shadow-lg [transform:scaleX(-1)]"
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden px-2 py-1.5 md:gap-2 md:px-2.5 lg:grid-cols-12">
+        <aside className="sq-mobile-aside flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm lg:col-span-4">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+            <LyonMascot
+              state={lyon?.state ?? "idle"}
+              message={lyon?.message}
+              size="sm"
+              audioLevel={lyon?.audioLevel}
+              fever={lyon?.fever}
             />
           </div>
-        ) : null}
-
-        <p className="font-display text-4xl font-black text-brand md:text-5xl">
-          {word}
-        </p>
-        <p className="font-ipa mt-2 text-2xl text-accent md:text-3xl">
-          {question.ipa}
-        </p>
-        {question.meaning ? (
-          <p className="mt-2 text-base text-ink/70 md:text-lg">{question.meaning}</p>
-        ) : null}
-
-        <SyllableBubbles
-          parts={parts}
-          stressIndex={stressIdx}
-          magnifyStress={boons.stressLens || isRound2}
-          errorIndex={holdIt ? stressIdx : null}
-          karaoke={isRound2}
-        />
-
-        <PitchWaveVisualizer
-          parts={parts}
-          stressIndex={stressIdx}
-          listening={speech.listening}
-          className="mt-2 w-full"
-        />
-
-        {question.longSentence ? (
-          <div className="mt-3 rounded-2xl bg-brand-soft/80 px-4 py-3 text-left">
-            <p className="font-display text-[11px] font-bold uppercase tracking-wider text-brand">
-              Câu dài · Long shadowing · Live highlight
-            </p>
-            {longMode ? (
-              <ThoughtChunkPractice
-                sentence={question.longSentence}
-                heard={speech.heardText}
-                enabled={shouldOfferChunkPractice(
-                  question.longSentence,
-                  longMode,
-                )}
+          <PitchWaveVisualizer
+            parts={parts}
+            stressIndex={stressIdx}
+            listening={speech.listening}
+            audioLevel={lyon?.audioLevel}
+            className="sq-mobile-aside-meter mt-1 w-full shrink-0"
+          />
+          <div className="sq-mobile-aside-meter mt-1.5 flex shrink-0 items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMirror((v) => !v)}
+              className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E4FA3] shadow-sm"
+            >
+              {mirror ? "Tắt gương" : "Gương khẩu hình"}
+            </button>
+            {mirror ? (
+              <video
+                ref={videoRef}
+                muted
+                playsInline
+                className="h-11 w-11 rounded-full border-2 border-white object-cover shadow [transform:scaleX(-1)]"
               />
-            ) : (
-              <LivePromptHighlight
-                text={question.longSentence}
-                heard={speech.heardText}
-                className="mt-1 text-sm font-medium md:text-base"
-              />
-            )}
-            {question.longSentenceVi ? (
-              <p className="mt-1 text-xs text-ink/50">{question.longSentenceVi}</p>
             ) : null}
           </div>
-        ) : (
-          <LivePromptHighlight
-            text={word}
-            heard={speech.heardText}
-            className="mt-3 font-display text-2xl font-black md:text-3xl"
-          />
-        )}
-      </GameCard>
+        </aside>
 
-      {showTip ? (
-        <div className="w-full max-w-3xl">
-          <FlipTipCard
-            frontTitle="Mặt trước"
-            frontBody={
-              <span>
-                Từ <strong>{word}</strong> {question.ipa}
-              </span>
-            }
-            backTitle="Bí kíp phát âm"
-            backBody={
-              question.pronunciationTip ||
-              "Nhấn âm tiết vàng cam, đọc chậm rồi tăng tốc."
-            }
-            flipped
-          />
-        </div>
-      ) : null}
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+          <GameCard className="relative flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-center md:!p-3.5">
+            <div className="min-h-0 flex-1 overflow-hidden">
+              <p className="font-display text-[clamp(1.5rem,3.8vmin,2.75rem)] font-extrabold leading-none text-[#0B1220]">
+                {word}
+              </p>
+              {question.ipa ? (
+                <p className="sq-ipa-pill font-ipa mt-1.5 text-sm">
+                  {question.ipa}
+                </p>
+              ) : null}
+              {question.meaning ? (
+                <p className="mt-1 text-sm text-[#52627A]">
+                  {question.meaning}
+                </p>
+              ) : null}
 
-      <Button
-        size="md"
-        variant="secondary"
-        disabled={busy}
-        onClick={() => void playModel(slowRef.current ? 0.65 : isRound2 ? 0.75 : 1)}
-      >
-        Nghe mẫu
-      </Button>
+              <SyllableBubbles
+                parts={parts}
+                stressIndex={stressIdx}
+                magnifyStress={boons.stressLens || isRound2}
+                errorIndex={holdIt ? stressIdx : null}
+                karaoke={isRound2}
+              />
 
-      <MicButton
+              {question.longSentence ? (
+                <div className="mt-1.5 rounded-xl bg-[#E8F1FF] px-2.5 py-1.5 text-left md:mt-2 md:px-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
+                      Câu mẫu · Thought groups
+                    </p>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setFocusSentence(false)}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          !longMode
+                            ? "bg-[#1E4FA3] text-white"
+                            : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
+                        }`}
+                      >
+                        Luyện từ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFocusSentence(true)}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          longMode
+                            ? "bg-[#1E4FA3] text-white"
+                            : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
+                        }`}
+                      >
+                        Luyện câu
+                      </button>
+                    </div>
+                  </div>
+                  {longMode ? (
+                    <ThoughtChunkPractice
+                      sentence={question.longSentence}
+                      heard={speech.heardText}
+                      enabled={shouldOfferChunkPractice(
+                        question.longSentence,
+                        true,
+                      )}
+                    />
+                  ) : (
+                    <LivePromptHighlight
+                      text={question.longSentence}
+                      heard={speech.heardText}
+                      className="mt-1 text-sm font-medium md:text-base"
+                    />
+                  )}
+                  {question.longSentenceVi ? (
+                    <p className="mt-1 text-[11px] text-[#94A3B8]">
+                      {question.longSentenceVi}
+                    </p>
+                  ) : null}
+                </div>
+              ) : (
+                <LivePromptHighlight
+                  text={word}
+                  heard={speech.heardText}
+                  className="mt-2 font-display text-xl font-black md:text-2xl"
+                />
+              )}
+
+              {showTip ? (
+                <div className="mt-2">
+                  <FlipTipCard
+                    frontTitle="Mặt trước"
+                    frontBody={
+                      <span>
+                        Từ <strong>{word}</strong> {question.ipa}
+                      </span>
+                    }
+                    backTitle="Bí kíp phát âm"
+                    backBody={
+                      question.pronunciationTip ||
+                      "Nhấn âm tiết vàng cam, đọc chậm rồi tăng tốc."
+                    }
+                    flipped
+                  />
+                </div>
+              ) : null}
+
+              <div className="mt-1.5">
+                <HeardBanner
+                  text={speech.heardText}
+                  confidence={
+                    speech.finalTranscript ? speech.confidence : null
+                  }
+                  listening={speech.listening}
+                />
+              </div>
+              {status ? (
+                <p className="mt-1 text-xs font-semibold text-[#D32F2F]">{status}</p>
+              ) : null}
+              {speech.error ? (
+                <p className="mt-1 text-xs text-[#D32F2F]">{speech.error}</p>
+              ) : null}
+            </div>
+          </GameCard>
+        </section>
+      </div>
+
+      <PlayBottomDock
+        onListen={() =>
+          void playWordModel(slowRef.current ? 0.65 : isRound2 ? 0.75 : 1)
+        }
+        listenLabel="Nghe từ"
+        onListenSentence={
+          hasSentence
+            ? () =>
+                void playSentenceModel(
+                  slowRef.current ? 0.65 : isRound2 ? 0.75 : 0.95,
+                )
+            : undefined
+        }
+        listenSentenceLabel="Nghe câu mẫu"
+        listenDisabled={busy}
         listening={speech.listening}
-        disabled={busy}
-        onClick={toggleMic}
-      />
-      <p className="text-sm text-ink/60">
-        Lượt {attempt}/2 · {longMode ? "Đọc cả câu dài" : "Đọc lại từ"}
-      </p>
-
-      <HeardBanner
-        text={speech.heardText}
-        confidence={speech.finalTranscript ? speech.confidence : null}
-        listening={speech.listening}
-      />
-
-      {status ? <p className="font-semibold text-accent">{status}</p> : null}
-      {speech.error ? <p className="text-sm text-accent">{speech.error}</p> : null}
-
-      <ManualGradeBar
-        disabled={busy}
-        emphasize={speech.forceManual}
-        onPass={() => {
+        micDisabled={busy}
+        onMic={toggleMic}
+        status={
+          <>
+            Lượt {attempt}/2 ·{" "}
+            {longMode ? "Đọc câu mẫu" : "Đọc lại từ"}
+            {hasSentence ? " · Có mẫu câu" : ""}
+          </>
+        }
+        manualEmphasize={speech.forceManual}
+        manualDisabled={busy}
+        onManualPass={() => {
           void finish(
             manualPass({ question, attempt, heardText: speech.heardText }),
             "complete",
           );
         }}
-        onFail={() => {
+        onManualFail={() => {
           const outcome = manualFail({
             question,
             attempt,

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActTransitionBanner } from "@/components/ActTransitionBanner";
 import { BoonSelectionModal } from "@/components/BoonSelectionModal";
 import { DynamicBackground } from "@/components/DynamicBackground";
+import { InAppBrowserBanner } from "@/components/InAppBrowserBanner";
 import { MicroBadgeToast } from "@/components/MicroBadgeToast";
 import { GameProvider, useGame } from "@/context/GameContext";
 import { M0Home } from "@/components/screens/M0Home";
@@ -96,6 +97,7 @@ function ScreenRouter() {
         onSelect={selectBoon}
       />
       <MicroBadgeToast badgeId={pendingBadge} onDone={clearPendingBadge} />
+      <InAppBrowserBanner />
     </>
   );
 }

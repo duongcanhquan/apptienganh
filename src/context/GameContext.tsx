@@ -169,9 +169,9 @@ type GameContextValue = GameState & {
   stopAfterRound: () => void;
   playAgain: () => void;
   newSession: () => void;
-  useSlowMo: () => boolean;
-  useTip: () => boolean;
-  useSwap: () => BankQuestion | null;
+  spendSlowMo: () => boolean;
+  spendTip: () => boolean;
+  spendSwap: () => BankQuestion | null;
   consumeShield: () => boolean;
   selectBoon: (id: BoonId) => void;
   adjustPartnerTrust: (delta: number) => void;
@@ -193,28 +193,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const saved = loadSession();
     if (!saved) return;
-    setState((prev) => ({
-      ...prev,
-      usedIds: saved.usedIds,
-      sessionLogs: saved.sessionLogs,
-      skillScores: saved.skillScores,
-      topic: saved.topic,
-      level: saved.level,
-      mode: saved.mode,
-      currentScore: saved.totalScore,
-      shields: saved.shields,
-      powerUps: saved.powerUps,
-      comboStreak: saved.comboStreak,
-      adaptiveLevel: saved.adaptiveLevel,
-      consecutiveCorrect: saved.consecutiveCorrect,
-      consecutiveWrong: saved.consecutiveWrong,
-      feverMode: saved.comboStreak >= 3,
-      boons: saved.boons ?? emptyBoons(),
-      partnerTrust: saved.partnerTrust ?? 55,
-      intonationSamples: saved.intonationSamples ?? [],
-      verificationId: saved.verificationId || "",
-      classroomSeed: saved.classroomSeed || "",
-    }));
+    queueMicrotask(() => {
+      setState((prev) => ({
+        ...prev,
+        usedIds: saved.usedIds,
+        sessionLogs: saved.sessionLogs,
+        skillScores: saved.skillScores,
+        topic: saved.topic,
+        level: saved.level,
+        mode: saved.mode,
+        currentScore: saved.totalScore,
+        shields: saved.shields,
+        powerUps: saved.powerUps,
+        comboStreak: saved.comboStreak,
+        adaptiveLevel: saved.adaptiveLevel,
+        consecutiveCorrect: saved.consecutiveCorrect,
+        consecutiveWrong: saved.consecutiveWrong,
+        feverMode: saved.comboStreak >= 3,
+        boons: saved.boons ?? emptyBoons(),
+        partnerTrust: saved.partnerTrust ?? 55,
+        intonationSamples: saved.intonationSamples ?? [],
+        verificationId: saved.verificationId || "",
+        classroomSeed: saved.classroomSeed || "",
+      }));
+    });
   }, []);
 
   useEffect(() => {
@@ -352,6 +354,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
       classroomSeed: prev.classroomSeed,
     });
 
+    if (!picked.questions.length) {
+      setState((s) => ({
+        ...s,
+        picking: false,
+        screen: "M3",
+        lyonMood: "encourage",
+        lyonSpeech:
+          "Chưa chọn được đề phù hợp. Hãy đổi chuyên ngành / độ khó hoặc bấm Vào trận lại.",
+      }));
+      return;
+    }
+
     setState((s) => ({
       ...s,
       picking: false,
@@ -364,7 +378,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       attempt: 1,
       lastQuestionResult: null,
       lyonMood: s.feverMode ? "fever" : "idle",
-      lyonSpeech: ROUND_INTRO[s.currentRound],
+      lyonSpeech:
+        picked.questions.length < 4
+          ? `Chương này có ${picked.questions.length}/4 câu (đã nới bộ lọc). Cố lên!`
+          : ROUND_INTRO[s.currentRound],
     }));
   }, []);
 
@@ -406,7 +423,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (!question) return prev;
 
         let score = result.score;
-        let boons = { ...prev.boons, history: [...prev.boons.history] };
+        const boons = { ...prev.boons, history: [...prev.boons.history] };
         let ambitionUsed = false;
         if (
           boons.ambitionArmed &&
@@ -548,13 +565,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
       const nextIndex = prev.questionIndex + 1;
       if (nextIndex >= prev.roundQuestions.length) {
+        const pointsSum = prev.roundQuestions.reduce(
+          (sum, q) => sum + (q.points || 0),
+          0,
+        );
+        const roundMax = pointsSum > 0 ? pointsSum : ROUND_MAX[prev.currentRound];
         const roundResult: RoundResult = {
           round: prev.currentRound,
           score: prev.roundScore,
-          maxScore: ROUND_MAX[prev.currentRound],
-          stars: starsFromRatio(
-            prev.roundScore / ROUND_MAX[prev.currentRound],
-          ),
+          maxScore: roundMax,
+          stars: starsFromRatio(prev.roundScore / roundMax),
           questionResults: prev.currentRoundResults,
         };
         playVictory();
@@ -738,7 +758,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const useSlowMo = useCallback(() => {
+  const spendSlowMo = useCallback(() => {
     const prev = stateRef.current;
     if (!prev.powerUps.slowMo) return false;
     setState((s) => ({
@@ -748,7 +768,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  const useTip = useCallback(() => {
+  const spendTip = useCallback(() => {
     const prev = stateRef.current;
     if (!prev.powerUps.tip) return false;
     setState((s) => ({
@@ -758,7 +778,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
-  const useSwap = useCallback((): BankQuestion | null => {
+  const spendSwap = useCallback((): BankQuestion | null => {
     const prev = stateRef.current;
     if (!prev.powerUps.swap) return null;
     const current = prev.roundQuestions[prev.questionIndex];
@@ -843,9 +863,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       stopAfterRound,
       playAgain,
       newSession,
-      useSlowMo,
-      useTip,
-      useSwap,
+      spendSlowMo,
+      spendTip,
+      spendSwap,
       consumeShield,
       selectBoon,
       adjustPartnerTrust,
@@ -880,9 +900,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stopAfterRound,
     playAgain,
     newSession,
-    useSlowMo,
-    useTip,
-    useSwap,
+    spendSlowMo,
+    spendTip,
+    spendSwap,
     consumeShield,
     selectBoon,
     adjustPartnerTrust,

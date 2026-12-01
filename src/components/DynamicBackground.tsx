@@ -1,11 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useMemo } from "react";
-import {
-  detectPerformanceMode,
-  particleBudget,
-} from "@/lib/performanceAndHardware";
+import { detectPerformanceMode } from "@/lib/performanceAndHardware";
 import type { RoundNumber, ScreenId } from "@/types/game";
 
 export type BgMood =
@@ -36,146 +32,72 @@ export function resolveBgMood(
   return "lobby";
 }
 
-const THEMES: Record<
-  BgMood,
-  { gradient: string; accent: string; label: string }
-> = {
+const THEMES: Record<BgMood, { gradient: string }> = {
   lobby: {
-    gradient: "linear-gradient(160deg, #7DD3FC 0%, #93C5FD 40%, #A5B4FC 100%)",
-    accent: "#FFF",
-    label: "lobby",
+    gradient:
+      "linear-gradient(135deg, #F0F5FF 0%, #F8FAFC 48%, #EEF2FF 100%)",
   },
   r1: {
-    gradient: "linear-gradient(160deg, #BAE6FD 0%, #99F6E4 55%, #BFDBFE 100%)",
-    accent: "#0EA5E9",
-    label: "r1",
+    gradient:
+      "linear-gradient(145deg, #EFF6FF 0%, #F8FAFC 50%, #ECFEFF 100%)",
   },
   r2: {
-    gradient: "linear-gradient(160deg, #818CF8 0%, #C4B5FD 50%, #A5B4FC 100%)",
-    accent: "#6366F1",
-    label: "r2",
+    gradient:
+      "linear-gradient(145deg, #EEF2FF 0%, #F8FAFC 45%, #F5F3FF 100%)",
   },
   r3: {
-    gradient: "linear-gradient(160deg, #FB7185 0%, #FDBA74 45%, #FDE68A 100%)",
-    accent: "#F97316",
-    label: "r3",
+    gradient:
+      "linear-gradient(145deg, #FFF7ED 0%, #F8FAFC 50%, #FEF2F2 100%)",
   },
   r4: {
-    gradient: "linear-gradient(180deg, #0B1226 0%, #1E3A8A 55%, #312E81 100%)",
-    accent: "#FBBF24",
-    label: "r4",
+    gradient:
+      "linear-gradient(160deg, #EEF2FF 0%, #F1F5F9 40%, #E0E7FF 100%)",
   },
   celebration: {
-    gradient: "linear-gradient(160deg, #FDE68A 0%, #FDBA74 35%, #F9A8D4 100%)",
-    accent: "#F59E0B",
-    label: "celebration",
+    gradient:
+      "linear-gradient(145deg, #FFFBEB 0%, #F8FAFC 45%, #EEF2FF 100%)",
   },
 };
 
-function FloatingOrbs({ mood }: { mood: BgMood }) {
+function AmbientMesh({ mood }: { mood: BgMood }) {
   const low = detectPerformanceMode();
-  const orbs = useMemo(() => {
-    const n = particleBudget(mood === "r4" ? 5 : 7);
-    return Array.from({ length: n }, (_, i) => ({
-      id: i,
-      size: 40 + (i % 4) * 28,
-      left: `${8 + ((i * 17) % 80)}%`,
-      top: `${10 + ((i * 23) % 70)}%`,
-      delay: i * 0.4,
-      duration: 10 + (i % 5) * 2,
-    }));
-  }, [mood]);
-
-  if (low && orbs.length === 0) return null;
+  const blue =
+    mood === "r3"
+      ? "rgba(211,47,47,0.10)"
+      : mood === "celebration"
+        ? "rgba(30,79,163,0.10)"
+        : "rgba(30,79,163,0.12)";
+  const gold = "rgba(245,158,11,0.12)";
 
   return (
     <>
-      {orbs.map((o) => (
-        <motion.div
-          key={o.id}
-          className={`absolute rounded-full ${low ? "blur-md" : "blur-2xl"}`}
+      <div
+        className={`ambient-blob absolute -left-16 -top-20 h-[42vmin] w-[42vmin] rounded-full blur-3xl ${low ? "opacity-40" : "opacity-70"}`}
+        style={{ background: blue }}
+      />
+      <div
+        className={`ambient-blob absolute -right-10 top-[18%] h-[36vmin] w-[36vmin] rounded-full blur-3xl ${low ? "opacity-35" : "opacity-60"}`}
+        style={{ background: gold, animationDelay: "2.5s" }}
+      />
+      <div
+        className={`ambient-blob absolute bottom-[-12%] left-[28%] h-[40vmin] w-[40vmin] rounded-full blur-3xl ${low ? "opacity-30" : "opacity-55"}`}
+        style={{
+          background:
+            mood === "r4" ? "rgba(37,99,235,0.12)" : "rgba(30,79,163,0.08)",
+          animationDelay: "5s",
+        }}
+      />
+      {!low ? (
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.035]"
           style={{
-            width: o.size,
-            height: o.size,
-            left: o.left,
-            top: o.top,
-            background:
-              mood === "r4"
-                ? "rgba(251,191,36,0.18)"
-                : mood === "celebration"
-                  ? "rgba(255,255,255,0.45)"
-                  : "rgba(255,255,255,0.35)",
-          }}
-          animate={
-            low
-              ? { opacity: 0.45 }
-              : { y: [0, -24, 0], x: [0, 12, 0], opacity: [0.35, 0.7, 0.35] }
-          }
-          transition={{
-            duration: o.duration,
-            repeat: low ? 0 : Infinity,
-            delay: o.delay,
-            ease: "easeInOut",
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, #0F172A 1px, transparent 0)",
+            backgroundSize: "28px 28px",
           }}
         />
-      ))}
+      ) : null}
     </>
-  );
-}
-
-function SoftClouds() {
-  return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <motion.svg
-          key={i}
-          viewBox="0 0 200 80"
-          className="absolute opacity-40"
-          style={{
-            width: 180 + i * 40,
-            left: `${10 + i * 28}%`,
-            top: `${18 + i * 22}%`,
-          }}
-          animate={{ x: [0, 30, 0] }}
-          transition={{ duration: 18 + i * 4, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <ellipse cx="60" cy="45" rx="50" ry="22" fill="white" />
-          <ellipse cx="100" cy="38" rx="40" ry="26" fill="white" />
-          <ellipse cx="140" cy="48" rx="45" ry="20" fill="white" />
-        </motion.svg>
-      ))}
-    </>
-  );
-}
-
-function Spotlight() {
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      <motion.div
-        className="absolute left-1/2 top-[-10%] h-[70%] w-[55%] -translate-x-1/2 rounded-full"
-        style={{
-          background:
-            "radial-gradient(ellipse at center, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 40%, transparent 70%)",
-        }}
-        animate={{ opacity: [0.55, 0.85, 0.55], scale: [1, 1.04, 1] }}
-        transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-      />
-      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/35 to-transparent" />
-    </div>
-  );
-}
-
-function Sunburst() {
-  return (
-    <div className="pointer-events-none absolute left-1/2 top-1/2 h-[140vmax] w-[140vmax] -translate-x-1/2 -translate-y-1/2">
-      <div
-        className="h-full w-full animate-sq-spin-slow opacity-40"
-        style={{
-          background:
-            "conic-gradient(from 0deg, transparent 0deg, rgba(255,255,255,0.55) 8deg, transparent 16deg, transparent 24deg, rgba(255,255,255,0.4) 32deg, transparent 40deg)",
-        }}
-      />
-    </div>
   );
 }
 
@@ -194,12 +116,9 @@ export function DynamicBackground({ screen, round = 1 }: Props) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: low ? 0.2 : 0.7 }}
+          transition={{ duration: low ? 0.15 : 0.55 }}
         >
-          <FloatingOrbs mood={mood} />
-          {!low && (mood === "lobby" || mood === "r1") && <SoftClouds />}
-          {mood === "r4" && <Spotlight />}
-          {!low && mood === "celebration" && <Sunburst />}
+          <AmbientMesh mood={mood} />
         </motion.div>
       </AnimatePresence>
     </div>

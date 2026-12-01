@@ -4,14 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { FlipTipCard } from "@/components/FlipTipCard";
 import { HeardBanner } from "@/components/HeardBanner";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
-import { MicButton } from "@/components/MicButton";
+import { LyonMascot, type LyonState } from "@/components/LyonMascot";
 import {
   PartnerTrustMeter,
   trustDeltaFromTranscript,
 } from "@/components/PartnerTrustMeter";
+import { PlayBottomDock } from "@/components/PlayBottomDock";
 import { PowerUpBar } from "@/components/PowerUpBar";
-import { Button } from "@/components/ui/Button";
 import { GameCard } from "@/components/ui/GameCard";
 import { useGame } from "@/context/GameContext";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -38,6 +37,12 @@ type Props = {
   onAttemptChange: (attempt: 1 | 2) => void;
   onComplete: (result: ScoreOutcome) => void;
   onListeningChange: (listening: boolean) => void;
+  lyon?: {
+    state: LyonState;
+    message?: string;
+    audioLevel?: number;
+    fever?: boolean;
+  };
 };
 
 export function T2FillWord({
@@ -46,12 +51,13 @@ export function T2FillWord({
   onAttemptChange,
   onComplete,
   onListeningChange,
+  lyon,
 }: Props) {
   const {
     powerUps,
-    useSlowMo,
-    useTip,
-    useSwap,
+    spendSlowMo,
+    spendTip,
+    spendSwap,
     boons,
     partnerTrust,
     topic,
@@ -227,158 +233,178 @@ export function T2FillWord({
   );
 
   return (
-    <div className="relative flex flex-col items-center gap-4 text-center">
-      <PartnerTrustMeter
-        trust={partnerTrust}
-        topic={topic}
-        className="w-full max-w-3xl"
-      />
-      <PowerUpBar
-        slowMo={powerUps.slowMo}
-        tip={powerUps.tip}
-        swap={powerUps.swap}
-        disabled={busy}
-        onSlowMo={() => {
-          if (!useSlowMo()) return;
-          void playText(fullSentence, { rate: 0.65 });
-        }}
-        onTip={() => {
-          if (!useTip()) return;
-          setShowTip(true);
-        }}
-        onSwap={() => useSwap()}
-      />
-      {revealedHint ? (
-        <p className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-          Boon Gợi ý: {revealedHint}
-        </p>
-      ) : null}
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="shrink-0 px-2.5 pt-2 md:px-3 md:pt-2.5">
+        <PowerUpBar
+          slowMo={powerUps.slowMo}
+          tip={powerUps.tip}
+          swap={powerUps.swap}
+          disabled={busy}
+          onSlowMo={() => {
+            if (!spendSlowMo()) return;
+            void playText(fullSentence, { rate: 0.65 });
+          }}
+          onTip={() => {
+            if (!spendTip()) return;
+            setShowTip(true);
+          }}
+          onSwap={() => spendSwap()}
+        />
+      </div>
 
-      <GameCard className="w-full max-w-3xl" glow={wordPassed ? "correct" : "none"}>
-        <p className="font-display text-2xl font-bold leading-snug text-brand md:text-4xl">
-          {blankParts.map((part, i) => {
-            if (part === "____") {
-              if (wordPassed) {
-                return (
-                  <motion.span
-                    key={i}
-                    initial={{ y: -24, opacity: 0, scale: 0.7 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    className="mx-1 inline-block rounded-xl bg-correct/15 px-2 text-correct"
-                  >
-                    {answer}
-                  </motion.span>
-                );
-              }
-              return (
-                <span
-                  key={i}
-                  className="animate-sq-blink mx-1 inline-block min-w-[4.5rem] rounded-xl border-b-4 border-accent bg-accent/10 px-2 text-accent"
-                >
-                  ____
-                </span>
-              );
-            }
-            return <span key={i}>{part}</span>;
-          })}
-        </p>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {keywords.map((k) => {
-            const hit = hitKeywords.includes(k) || (wordPassed && k.toLowerCase() === answer.toLowerCase());
-            return (
-              <span
-                key={k}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition md:text-sm ${
-                  hit
-                    ? "bg-correct text-white shadow"
-                    : "bg-brand-soft text-brand"
-                }`}
-              >
-                {k}
-              </span>
-            );
-          })}
-        </div>
-        <p className="mt-5 rounded-2xl bg-white px-4 py-3 text-base text-ink/75 md:text-lg">
-          Clue: {question.clue}
-        </p>
-        {showHint ? (
-          <div className="mt-4 space-y-2 text-lg font-semibold text-accent">
-            <p>
-              Gợi ý thêm: bắt đầu bằng “
-              {answer ? `${answer[0].toUpperCase()}…` : "?"}”
-            </p>
-            {ipa ? <p className="font-ipa text-2xl">{ipa}</p> : null}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden px-2 py-1.5 md:gap-2 md:px-2.5 lg:grid-cols-12">
+        <aside className="sq-mobile-aside flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm lg:col-span-4">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+            <LyonMascot
+              state={lyon?.state ?? "idle"}
+              message={lyon?.message}
+              size="sm"
+              audioLevel={lyon?.audioLevel}
+              fever={lyon?.fever}
+            />
           </div>
-        ) : null}
-        {step === "sentence" ? (
-          <p className="mt-5 text-lg font-bold text-brand md:text-xl">
-            Đọc cả câu: {fullSentence}
-          </p>
-        ) : null}
-      </GameCard>
-
-      {showTip ? (
-        <div className="w-full max-w-3xl">
-          <FlipTipCard
-            frontTitle="Câu điền từ"
-            frontBody={<span>{question.blankSentence}</span>}
-            backTitle="Ngữ pháp / mẹo"
-            backBody={
-              question.grammarNote ||
-              `Đáp án: ${answer}. Đọc cả câu sau khi điền.`
-            }
-            flipped
+          <PartnerTrustMeter
+            trust={partnerTrust}
+            topic={topic}
+            className="sq-mobile-aside-meter w-full shrink-0 !shadow-sm"
           />
-        </div>
-      ) : null}
+        </aside>
 
-      <ol className="space-y-1 text-left text-sm text-ink/70 md:text-base">
-        <li className={step === "word" ? "font-bold text-brand" : ""}>
-          1. Nói từ còn thiếu {wordPassed ? "✓" : ""}
-        </li>
-        <li className={step === "sentence" ? "font-bold text-brand" : ""}>
-          2. Đọc to cả câu hoàn chỉnh
-        </li>
-      </ol>
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+          <GameCard
+            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-center md:!p-3.5"
+            glow={wordPassed ? "correct" : "none"}
+          >
+            {revealedHint ? (
+              <p className="mb-2 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                Boon Gợi ý: {revealedHint}
+              </p>
+            ) : null}
+            <p className="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2 text-left text-sm italic text-[#475569] md:text-base">
+              “{question.clue}”
+            </p>
+            <p className="font-display mt-2 text-lg font-bold leading-snug text-[#0B1220] md:text-2xl">
+              {blankParts.map((part, i) => {
+                if (part === "____") {
+                  if (wordPassed) {
+                    return (
+                      <motion.span
+                        key={i}
+                        initial={{ y: -24, opacity: 0, scale: 0.7 }}
+                        animate={{ y: 0, opacity: 1, scale: 1 }}
+                        className="mx-1 inline-block rounded-xl bg-emerald-50 px-2 text-[#10B981]"
+                      >
+                        {answer}
+                      </motion.span>
+                    );
+                  }
+                  return (
+                    <span
+                      key={i}
+                      className="animate-sq-blink mx-1 inline-block min-w-[4.5rem] rounded-xl border border-dashed border-[#1E4FA3] bg-[#EFF6FF] px-2 text-[#1E4FA3]"
+                    >
+                      ____
+                    </span>
+                  );
+                }
+                return <span key={i}>{part}</span>;
+              })}
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              {keywords.map((k) => {
+                const hit =
+                  hitKeywords.includes(k) ||
+                  (wordPassed && k.toLowerCase() === answer.toLowerCase());
+                return (
+                  <span
+                    key={k}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition md:text-xs ${
+                      hit
+                        ? "bg-[#10B981] text-white shadow"
+                        : "bg-[#EFF6FF] text-[#1E4FA3]"
+                    }`}
+                  >
+                    {hit ? "✓ " : ""}
+                    {k}
+                  </span>
+                );
+              })}
+            </div>
+            {showHint ? (
+              <div className="mt-2 space-y-1 text-sm font-semibold text-[#D32F2F]">
+                <p>
+                  Gợi ý: “{answer ? `${answer[0].toUpperCase()}…` : "?"}”
+                </p>
+                {ipa ? <p className="sq-ipa-pill font-ipa text-base">{ipa}</p> : null}
+              </div>
+            ) : null}
+            {step === "sentence" ? (
+              <p className="mt-2 text-sm font-bold text-[#1E4FA3] md:text-base">
+                Đọc cả câu: {fullSentence}
+              </p>
+            ) : null}
+            {showTip ? (
+              <div className="mt-2">
+                <FlipTipCard
+                  frontTitle="Câu điền từ"
+                  frontBody={<span>{question.blankSentence}</span>}
+                  backTitle="Ngữ pháp / mẹo"
+                  backBody={
+                    question.grammarNote ||
+                    `Đáp án: ${answer}. Đọc cả câu sau khi điền.`
+                  }
+                  flipped
+                />
+              </div>
+            ) : null}
+            <ol className="mt-2 flex justify-center gap-3 text-[11px] text-[#64748B]">
+              <li className={step === "word" ? "font-bold text-[#1E4FA3]" : ""}>
+                1. Từ {wordPassed ? "✓" : ""}
+              </li>
+              <li className={step === "sentence" ? "font-bold text-[#1E4FA3]" : ""}>
+                2. Câu đầy đủ
+              </li>
+            </ol>
+            <HeardBanner
+              text={speech.heardText}
+              confidence={speech.finalTranscript ? speech.confidence : null}
+              listening={speech.listening}
+            />
+            {status ? (
+              <p className="mt-1 text-xs font-semibold text-[#1E4FA3]">{status}</p>
+            ) : null}
+            {speech.error ? (
+              <p className="mt-1 text-xs text-[#D32F2F]">{speech.error}</p>
+            ) : null}
+          </GameCard>
+        </section>
+      </div>
 
-      <MicButton
-        listening={speech.listening}
-        disabled={busy}
-        onClick={toggleMic}
-      />
-      <p className="text-sm text-ink/60">
-        Lượt thử {attempt}/2 · Bước {step === "word" ? "1 – từ" : "2 – câu"}
-      </p>
-
-      <HeardBanner
-        text={speech.heardText}
-        confidence={speech.finalTranscript ? speech.confidence : null}
-        listening={speech.listening}
-      />
-
-      {status ? (
-        <p className="text-lg font-semibold text-brand">{status}</p>
-      ) : null}
-      {speech.error ? (
-        <p className="text-sm text-accent">{speech.error}</p>
-      ) : null}
-
-      <Button
-        size="md"
-        variant="ghost"
-        disabled={busy}
-        onClick={() => {
+      <PlayBottomDock
+        onListen={() => {
           void playSample(question.id, answer, { rate: 1 });
         }}
-      >
-        Nghe đáp án (mẫu)
-      </Button>
-
-      <ManualGradeBar
-        disabled={busy}
-        emphasize={speech.forceManual}
-        onPass={() => {
+        listenDisabled={busy}
+        listenLabel="Nghe từ"
+        onListenSentence={
+          fullSentence
+            ? () => {
+                void playText(fullSentence, { rate: 0.95 });
+              }
+            : undefined
+        }
+        listenSentenceLabel="Nghe câu mẫu"
+        listening={speech.listening}
+        micDisabled={busy}
+        onMic={toggleMic}
+        status={
+          <>
+            Lượt {attempt}/2 · Bước {step === "word" ? "1 – từ" : "2 – câu"}
+          </>
+        }
+        manualEmphasize={speech.forceManual}
+        manualDisabled={busy}
+        onManualPass={() => {
           void finishAttempt(
             true,
             true,
@@ -386,7 +412,7 @@ export function T2FillWord({
             "complete",
           );
         }}
-        onFail={() => {
+        onManualFail={() => {
           const outcome = manualFail({
             question,
             attempt,

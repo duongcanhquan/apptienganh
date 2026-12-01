@@ -5,6 +5,9 @@
  * - fanfare → round / summary victory
  */
 
+import { unlockAllMediaPlayback } from "@/lib/mobileMedia";
+import { resumeSharedAudioContext } from "@/lib/performanceAndHardware";
+
 let sharedCtx: AudioContext | null = null;
 
 function getCtx(): AudioContext | null {
@@ -133,6 +136,9 @@ export function unlockAudio(): void {
   if (ctx && ctx.state === "suspended") {
     void ctx.resume();
   }
+  void resumeSharedAudioContext();
+  // Critical for iPhone/Android: unlock speechSynthesis + HTMLAudio in this gesture
+  void unlockAllMediaPlayback();
 }
 
 /** Cinematic whoosh for act transition banners. */

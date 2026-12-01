@@ -2,9 +2,19 @@
 
 import { motion } from "framer-motion";
 
-export function FeedbackStars({ count }: { count: 0 | 1 | 2 | 3 }) {
+export function FeedbackStars({
+  count,
+  compact = false,
+}: {
+  count: 0 | 1 | 2 | 3;
+  compact?: boolean;
+}) {
   return (
-    <div className="flex items-center justify-center gap-2 text-5xl md:text-6xl">
+    <div
+      className={`flex items-center justify-center gap-1.5 ${
+        compact ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl"
+      }`}
+    >
       {[0, 1, 2].map((i) => {
         const on = i < count;
         return (

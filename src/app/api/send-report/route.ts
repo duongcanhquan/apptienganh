@@ -165,28 +165,64 @@ export async function POST(req: Request) {
     );
   }
 
-  const report = body.report ?? {
+  const asStringList = (v: unknown): string[] =>
+    Array.isArray(v)
+      ? v.map((x) => String(x ?? "").trim()).filter(Boolean)
+      : [];
+  const asNum = (v: unknown, fallback = 0) => {
+    const n = typeof v === "number" ? v : Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+
+  const reportRaw = body.report ?? {
     overview: "",
     fixes: [],
     roadmap: "",
     weakWords: [],
   };
-  const skillScores = body.skillScores ?? {
-    ipa: 0,
-    stress: 0,
-    context: 0,
-    communication: 0,
+  const report = {
+    overview: String(reportRaw.overview ?? "").trim(),
+    fixes: asStringList(reportRaw.fixes),
+    roadmap: String(reportRaw.roadmap ?? "").trim(),
+    weakWords: asStringList(reportRaw.weakWords),
   };
-  const weakWords = body.weakWords ?? report.weakWords ?? [];
-  const subject = `Speak Quest — Phiếu điểm ${body.grade} (${body.totalScore}/${body.maxScore})`;
-  const html = buildHtml({
-    ...body,
+  const skillScores = {
+    ipa: asNum(body.skillScores?.ipa),
+    stress: asNum(body.skillScores?.stress),
+    context: asNum(body.skillScores?.context),
+    communication: asNum(body.skillScores?.communication),
+  };
+  const weakWords = asStringList(body.weakWords ?? report.weakWords);
+  const grade = String(body.grade ?? "C").trim() || "C";
+  const totalScore = asNum(body.totalScore);
+  const maxScore = asNum(body.maxScore, 400);
+  const normalized: SendReportRequest = {
     to,
     cc,
-    report,
-    weakWords,
+    studentName: String(body.studentName ?? "").trim(),
+    studentId: String(body.studentId ?? "").trim(),
+    grade,
+    totalScore,
+    maxScore,
     skillScores,
-  });
+    weakWords,
+    report,
+    verificationId: String(body.verificationId ?? "").trim(),
+    cefr: String(body.cefr ?? "").trim(),
+    jobReadyLabel: String(body.jobReadyLabel ?? "").trim(),
+    jobAxes: body.jobAxes
+      ? {
+          intelligibility: asNum(body.jobAxes.intelligibility),
+          prosody: asNum(body.jobAxes.prosody),
+          context: asNum(body.jobAxes.context),
+          professionalTone: asNum(body.jobAxes.professionalTone),
+        }
+      : undefined,
+    partnerTrust:
+      body.partnerTrust == null ? undefined : asNum(body.partnerTrust),
+  };
+  const subject = `Speak Quest — Phiếu điểm ${grade} (${totalScore}/${maxScore})`;
+  const html = buildHtml(normalized);
 
   const payload = {
     event: "speak_quest.report",
@@ -196,16 +232,16 @@ export async function POST(req: Request) {
     cc: cc || null,
     subject,
     html,
-    studentName: body.studentName?.trim() || "",
-    studentId: body.studentId?.trim() || "",
-    grade: body.grade,
-    totalScore: body.totalScore,
-    maxScore: body.maxScore,
-    verificationId: body.verificationId || "",
-    cefr: body.cefr || "",
-    jobReadyLabel: body.jobReadyLabel || "",
-    jobAxes: body.jobAxes ?? null,
-    partnerTrust: body.partnerTrust ?? null,
+    studentName: normalized.studentName || "",
+    studentId: normalized.studentId || "",
+    grade,
+    totalScore,
+    maxScore,
+    verificationId: normalized.verificationId || "",
+    cefr: normalized.cefr || "",
+    jobReadyLabel: normalized.jobReadyLabel || "",
+    jobAxes: normalized.jobAxes ?? null,
+    partnerTrust: normalized.partnerTrust ?? null,
     skillScores,
     weakWords,
     report,

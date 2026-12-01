@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
+import { generateGeminiText, safeParseGeminiJson } from "@/lib/gemini";
 
 export type EvaluateAudioRequest = {
   audioBase64: string;
@@ -52,7 +52,12 @@ export async function POST(req: Request) {
 
   const audioBase64 = String(body.audioBase64 ?? "").trim();
   const expectedText = String(body.expectedText ?? "").trim();
-  const mimeType = String(body.mimeType ?? "audio/webm").split(";")[0];
+  // Chrome → audio/webm; iOS Safari → audio/mp4 (sometimes audio/aac)
+  const rawMime = String(body.mimeType ?? "audio/webm").split(";")[0].trim();
+  const mimeType =
+    rawMime === "audio/aac" || rawMime === "audio/x-m4a"
+      ? "audio/mp4"
+      : rawMime || "audio/webm";
 
   if (!audioBase64 || !expectedText) {
     return NextResponse.json(
@@ -75,7 +80,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
     const prompt = `You are Lyon, a strict but fair English pronunciation coach for Vietnamese college students (Speak Quest Real-world Assessment).
 Listen to the student's audio clip. Compare with the expected text.
 
@@ -94,9 +98,9 @@ Return ONLY JSON with:
 
 Be concrete. Prefer 0-3 pronunciationErrors.`;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
+    const text = await generateGeminiText(
+      apiKey,
+      [
         {
           role: "user",
           parts: [
@@ -110,24 +114,12 @@ Be concrete. Prefer 0-3 pronunciationErrors.`;
           ],
         },
       ],
-      config: { responseMimeType: "application/json" },
-    });
-
-    const text = response.text?.trim() || "";
-    let parsed: Partial<EvaluateAudioResponse> = {};
-    try {
-      parsed = JSON.parse(text) as Partial<EvaluateAudioResponse>;
-    } catch {
-      const match = text.match(/\{[\s\S]*\}/);
-      if (match) {
-        try {
-          parsed = JSON.parse(match[0]) as Partial<EvaluateAudioResponse>;
-        } catch {
-          return NextResponse.json(heuristic(payload));
-        }
-      } else {
-        return NextResponse.json(heuristic(payload));
-      }
+      { responseMimeType: "application/json" },
+    );
+    const parsed =
+      safeParseGeminiJson<Partial<EvaluateAudioResponse>>(text) ?? null;
+    if (!parsed) {
+      return NextResponse.json(heuristic(payload));
     }
     const errors = Array.isArray(parsed.pronunciationErrors)
       ? parsed.pronunciationErrors

@@ -1,6 +1,7 @@
 "use client";
 
 import confetti from "canvas-confetti";
+import { Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FeedbackStars } from "@/components/FeedbackStars";
 import { HighlightedTranscript } from "@/components/HighlightedTranscript";
@@ -11,12 +12,14 @@ import { Button } from "@/components/ui/Button";
 import { GameCard } from "@/components/ui/GameCard";
 import { ConfirmHomeModal } from "@/components/ui/Modal";
 import { useGame } from "@/context/GameContext";
+import { playText } from "@/lib/tts";
 
 export function M5QuestionResult() {
   const {
     currentRound,
     questionIndex,
     currentScore,
+    currentQuestion,
     lastQuestionResult,
     lyonMood,
     lyonSpeech,
@@ -35,6 +38,16 @@ export function M5QuestionResult() {
   const isRound4 = currentRound === 4;
   const videoUrl = lastQuestionResult?.videoUrl;
   const passed = (lastQuestionResult?.score ?? 0) > 0;
+  const tip =
+    currentQuestion?.pronunciationTip ||
+    currentQuestion?.grammarNote ||
+    lastQuestionResult?.feedback ||
+    null;
+  const tipExample =
+    currentQuestion?.longSentence ||
+    currentQuestion?.sampleAnswer ||
+    lastQuestionResult?.correctedSentence ||
+    null;
 
   useEffect(() => {
     if (!passed) return;
@@ -53,7 +66,7 @@ export function M5QuestionResult() {
   }, [passed, lastQuestionResult?.questionId]);
 
   return (
-    <ScreenShell>
+    <ScreenShell className="!gap-0">
       <TopBar
         round={currentRound}
         questionIndex={questionIndex}
@@ -64,142 +77,161 @@ export function M5QuestionResult() {
         onExit={requestHome}
       />
 
-      <div className="sq-scroll mt-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-center">
-        <FeedbackStars count={stars} />
-
-        <LyonMascot state={lyonMood} message={lyonSpeech} size="md" />
-
-        <GameCard
-          className="w-full max-w-xl text-left"
-          glow={passed ? "correct" : "wrong"}
-          shake={!passed}
-        >
-          <p className="font-display text-xs font-bold uppercase tracking-wide text-brand">
-            Mình nghe được
-          </p>
-          {isRound4 && lastQuestionResult?.weakWords?.length ? (
-            <HighlightedTranscript
-              text={
-                lastQuestionResult.userTranscript ??
-                lastQuestionResult.heardText
-              }
-              weakWords={lastQuestionResult.weakWords}
-              className="mt-2 text-2xl font-bold text-ink"
-            />
-          ) : (
-            <p className="mt-2 text-2xl font-bold text-ink">
-              {lastQuestionResult?.heardText ?? "—"}
+      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
+        <aside className="sq-mobile-aside flex min-h-0 flex-row items-center gap-3 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#ECFDF5] p-2.5 shadow-sm lg:col-span-4 lg:max-h-none lg:flex-col lg:justify-center lg:gap-2 lg:p-3">
+          <div className="flex flex-col items-center gap-1">
+            <FeedbackStars count={stars} compact />
+            <p className="font-display text-xl font-black text-[#10B981] md:text-2xl">
+              +{lastQuestionResult?.score ?? 0}
+              <span className="text-xs font-bold text-[#94A3B8]">
+                {" "}
+                / {lastQuestionResult?.maxScore ?? 0}
+              </span>
             </p>
-          )}
+          </div>
+          <LyonMascot state={lyonMood} message={lyonSpeech} size="sm" />
+          {(lastQuestionResult?.comboCount ?? 0) >= 3 ? (
+            <span className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow">
+              Combo x{lastQuestionResult?.comboCount} +
+              {lastQuestionResult?.comboBonus ?? 5}
+            </span>
+          ) : null}
+        </aside>
 
-          {isRound4 && lastQuestionResult?.expressionLadder ? (
-            <div className="mt-3 space-y-2 rounded-2xl bg-brand-soft/60 p-3 text-sm">
-              <p className="font-display text-[11px] font-bold uppercase tracking-wider text-brand">
-                Expression Ladder
-              </p>
-              <p>
-                <span className="text-ink/45">1 · </span>
-                {lastQuestionResult.expressionLadder.userSaid.replace(
-                  /【|】/g,
-                  "",
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+          <GameCard
+            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-left md:!p-3.5"
+            glow={passed ? "correct" : "wrong"}
+            shake={!passed}
+          >
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+              <div>
+                <p className="font-display text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
+                  Mình nghe được
+                </p>
+                {isRound4 && lastQuestionResult?.weakWords?.length ? (
+                  <HighlightedTranscript
+                    text={
+                      lastQuestionResult.userTranscript ??
+                      lastQuestionResult.heardText
+                    }
+                    weakWords={lastQuestionResult.weakWords}
+                    className="mt-0.5 text-base font-bold text-[#0B1220] md:text-lg"
+                  />
+                ) : (
+                  <p className="mt-0.5 text-base font-bold text-[#0B1220] md:text-lg">
+                    {lastQuestionResult?.heardText ?? "—"}
+                  </p>
                 )}
-              </p>
-              <p className="font-semibold text-brand">
-                <span className="font-normal text-ink/45">2 · </span>
-                {lastQuestionResult.expressionLadder.grammarFixed}
-              </p>
-              <p className="font-semibold text-ink">
-                <span className="font-normal text-ink/45">3 · </span>
-                {lastQuestionResult.expressionLadder.nativeProVersion}
-              </p>
-              {lastQuestionResult.expressionLadder.nativeWhy ? (
-                <p className="text-xs text-ink/55">
-                  {lastQuestionResult.expressionLadder.nativeWhy}
+              </div>
+
+              {tip ? (
+                <div className="rounded-xl bg-[#E8F1FF] px-2.5 py-2 ring-1 ring-[#BFDBFE]">
+                  <p className="font-display text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
+                    Thẻ Bí Kíp Sư Phạm
+                  </p>
+                  <p className="mt-0.5 text-sm leading-snug text-[#334155]">{tip}</p>
+                  {tipExample ? (
+                    <p className="mt-1 text-[11px] text-[#64748B]">
+                      VD:{" "}
+                      <span className="font-semibold text-[#0B1220]">
+                        {tipExample}
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {isRound4 && lastQuestionResult?.expressionLadder ? (
+                <div className="space-y-1 rounded-xl bg-slate-50 p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
+                      Thang Diễn Đạt 3 Tầng
+                    </p>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E4FA3] shadow-sm ring-1 ring-slate-200"
+                      onClick={() =>
+                        void playText(
+                          lastQuestionResult.expressionLadder
+                            ?.nativeProVersion ||
+                            lastQuestionResult.correctedSentence ||
+                            "",
+                          { rate: 0.95 },
+                        )
+                      }
+                    >
+                      <Volume2 className="h-3 w-3" />
+                      Nghe mẫu
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#64748B] line-clamp-2">
+                    <span className="font-bold text-[#94A3B8]">1 · </span>
+                    {lastQuestionResult.expressionLadder.userSaid.replace(
+                      /【|】/g,
+                      "",
+                    )}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#1E4FA3] line-clamp-2">
+                    <span className="font-normal text-[#94A3B8]">2 · </span>
+                    {lastQuestionResult.expressionLadder.grammarFixed}
+                  </p>
+                  <p className="text-[11px] font-semibold text-[#0B1220] line-clamp-2">
+                    <span className="font-normal text-[#94A3B8]">3 · </span>
+                    {lastQuestionResult.expressionLadder.nativeProVersion}
+                  </p>
+                </div>
+              ) : isRound4 && lastQuestionResult?.correctedSentence ? (
+                <p className="text-sm text-[#1E4FA3]">
+                  Câu chỉnh sửa:{" "}
+                  <span className="font-semibold">
+                    {lastQuestionResult.correctedSentence}
+                  </span>
                 </p>
               ) : null}
+
+              {lastQuestionResult?.audioEnriching ? (
+                <p className="animate-sq-blink text-[11px] font-semibold text-[#1E4FA3]">
+                  Lyon đang bổ sung chi tiết phát âm / ngữ điệu…
+                </p>
+              ) : null}
+              {lastQuestionResult?.intonationScore != null ? (
+                <p className="text-[11px] text-[#64748B]">
+                  Ngữ điệu {lastQuestionResult.intonationScore}/100
+                  {lastQuestionResult.fluencyWpm
+                    ? ` · ~${lastQuestionResult.fluencyWpm} wpm`
+                    : ""}
+                </p>
+              ) : null}
+
+              {isRound4 && videoUrl ? (
+                <div className="space-y-1">
+                  <Button
+                    size="md"
+                    variant="secondary"
+                    onClick={() => setShowVideo((v) => !v)}
+                  >
+                    {showVideo ? "Ẩn video" : "Xem lại video khẩu hình"}
+                  </Button>
+                  {showVideo ? (
+                    <video
+                      src={videoUrl}
+                      controls
+                      playsInline
+                      className="max-h-28 w-full rounded-xl bg-black shadow"
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-          ) : isRound4 && lastQuestionResult?.correctedSentence ? (
-            <p className="mt-3 text-base text-brand">
-              Câu chỉnh sửa:{" "}
-              <span className="font-semibold">
-                {lastQuestionResult.correctedSentence}
-              </span>
-            </p>
-          ) : null}
 
-          {lastQuestionResult?.audioEnriching ? (
-            <p className="mt-2 animate-sq-blink text-xs font-semibold text-brand">
-              Lyon đang bổ sung chi tiết phát âm / ngữ điệu…
-            </p>
-          ) : null}
-          {lastQuestionResult?.intonationScore != null ? (
-            <p className="mt-2 text-sm text-ink/60">
-              Ngữ điệu {lastQuestionResult.intonationScore}/100
-              {lastQuestionResult.fluencyWpm
-                ? ` · ~${lastQuestionResult.fluencyWpm} wpm`
-                : ""}
-            </p>
-          ) : null}
-          {lastQuestionResult?.pronunciationErrors?.length ? (
-            <p className="mt-1 text-sm text-accent">
-              Âm vị: {lastQuestionResult.pronunciationErrors.join(", ")}
-            </p>
-          ) : null}
-
-          {isRound4 &&
-          (lastQuestionResult?.step1Score != null ||
-            lastQuestionResult?.step3Score != null) ? (
-            <p className="mt-2 text-sm text-ink/60">
-              Bước 1: {lastQuestionResult.step1Score ?? 0}/25 · Bước 3:{" "}
-              {lastQuestionResult.step3Score ?? 0}/15
-            </p>
-          ) : null}
-
-          <p className="font-display mt-3 text-2xl font-black text-correct">
-            +{lastQuestionResult?.score ?? 0}
-            <span className="text-base font-bold text-ink/40">
-              {" "}
-              / {lastQuestionResult?.maxScore ?? 0}
-            </span>
-          </p>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(lastQuestionResult?.comboCount ?? 0) >= 3 ? (
-              <span className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-3 py-1 text-sm font-black text-white shadow">
-                Combo x{lastQuestionResult?.comboCount} 🔥 +
-                {lastQuestionResult?.comboBonus ?? 5}
-              </span>
-            ) : null}
-            {lastQuestionResult?.baseScore != null &&
-            lastQuestionResult.comboBonus ? (
-              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
-                Gốc {lastQuestionResult.baseScore}
-              </span>
-            ) : null}
-          </div>
-        </GameCard>
-
-        {isRound4 && videoUrl ? (
-          <div className="flex w-full max-w-xl flex-col items-center gap-3">
-            <Button
-              size="md"
-              variant="secondary"
-              onClick={() => setShowVideo((v) => !v)}
-            >
-              {showVideo ? "Ẩn video" : "Xem lại video vừa quay"}
-            </Button>
-            {showVideo ? (
-              <video
-                src={videoUrl}
-                controls
-                playsInline
-                className="max-h-56 w-full rounded-3xl bg-black shadow-lg"
-              />
-            ) : null}
-          </div>
-        ) : null}
-
-        <Button onClick={continueAfterQuestion}>Tiếp</Button>
+            <div className="mt-2 shrink-0">
+              <Button onClick={continueAfterQuestion} className="w-full">
+                Câu tiếp theo →
+              </Button>
+            </div>
+          </GameCard>
+        </section>
       </div>
 
       <ConfirmHomeModal

@@ -27,15 +27,15 @@ export function SyllableBubbles({
 
   useEffect(() => subscribeTtsSpeaking(setTtsOn), []);
 
+  const partsKey = parts.join("|");
   useEffect(() => {
     if (!karaoke || !ttsOn || parts.length === 0) return;
     const stepMs = Math.max(280, Math.min(700, 1400 / parts.length));
-    setActive(0);
     const id = window.setInterval(() => {
       setActive((i) => (i + 1) % parts.length);
     }, stepMs);
     return () => window.clearInterval(id);
-  }, [karaoke, ttsOn, parts.length, parts.join("|")]);
+  }, [karaoke, ttsOn, parts.length, partsKey]);
 
   if (!parts.length) return null;
 
@@ -71,14 +71,14 @@ export function SyllableBubbles({
               damping: 16,
               delay: karaokeLive ? 0 : i * 0.06,
             }}
-            className={`inline-flex min-w-[2.6rem] items-center justify-center rounded-full px-3 py-2 font-display text-sm font-bold shadow-md md:text-base ${
+            className={`btn-3d inline-flex min-w-[2.25rem] items-center justify-center rounded-xl px-2.5 py-1.5 font-display text-sm font-bold md:text-[15px] ${
               errored
-                ? "animate-sq-shake bg-gradient-to-b from-rose-500 to-accent text-white ring-4 ring-rose-200"
+                ? "animate-sq-shake border-rose-900 bg-gradient-to-b from-rose-400 to-[#D32F2F] text-white shadow-lg"
                 : lit
-                  ? "bg-gradient-to-b from-amber-200 to-amber-500 text-amber-950 ring-4 ring-amber-200/80"
+                  ? "border-amber-700 bg-gradient-to-b from-[#FDE68A] to-[#F59E0B] text-amber-950 shadow-lg"
                   : stressed
-                    ? "bg-gradient-to-b from-amber-300 to-orange-500 text-white ring-2 ring-amber-200"
-                    : "bg-white/90 text-brand ring-1 ring-brand/15"
+                    ? "border-amber-800 bg-gradient-to-b from-[#FBBF24] to-[#F59E0B] text-white shadow-md"
+                    : "border-slate-300 bg-white text-[#1E4FA3] shadow-sm ring-1 ring-slate-200/80"
             }`}
           >
             {part}

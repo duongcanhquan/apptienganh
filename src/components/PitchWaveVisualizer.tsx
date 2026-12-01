@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 
 type Props = {
   /** Syllable / stress pattern drives the sample contour */
   parts: string[];
   stressIndex?: number | null;
-  /** When true, tap live mic for player overlay */
+  /** When true, draw live player overlay */
   listening?: boolean;
   active?: boolean;
+  /** 0–100 mic energy from shared useMicLevel — avoids a second getUserMedia */
+  audioLevel?: number;
   className?: string;
 };
 
@@ -25,8 +27,7 @@ function sampleContour(
     const syl = Math.min(n - 1, Math.floor(t * n));
     const stressBoost = syl === stressIndex ? 1 : 0.45;
     const wave =
-      Math.sin(t * Math.PI * n) * 0.35 +
-      Math.sin(t * Math.PI * 2) * 0.15;
+      Math.sin(t * Math.PI * n) * 0.35 + Math.sin(t * Math.PI * 2) * 0.15;
     const y =
       height * 0.55 -
       (wave + stressBoost * 0.35) * height * 0.38 -
@@ -39,96 +40,44 @@ function sampleContour(
 
 /**
  * Pitch contour (sample) + live mic overlay for Chapters 1–2.
+ * Uses shared audioLevel — never opens a second MediaStream.
  */
 export function PitchWaveVisualizer({
   parts,
   stressIndex = 0,
   listening = false,
   active = true,
+  audioLevel = 0,
   className = "",
 }: Props) {
   const width = 320;
   const height = 72;
+  const historyRef = useRef<number[]>(
+    Array.from({ length: 48 }, () => height * 0.55),
+  );
+
   const samplePath = useMemo(
     () => sampleContour(parts, stressIndex ?? 0, width, height),
     [parts, stressIndex],
   );
 
-  const [livePath, setLivePath] = useState("");
-  const streamRef = useRef<MediaStream | null>(null);
-
-  useEffect(() => {
+  const livePath = useMemo(() => {
     if (!listening || !active) {
-      setLivePath("");
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      return;
+      historyRef.current = Array.from({ length: 48 }, () => height * 0.55);
+      return "";
     }
-
-    let raf = 0;
-    let cancelled = false;
-    let audioCtx: AudioContext | null = null;
-    const history: number[] = Array.from({ length: 48 }, () => height * 0.55);
-
-    async function start() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        streamRef.current = stream;
-        audioCtx = new AudioContext();
-        const source = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 512;
-        source.connect(analyser);
-        const data = new Uint8Array(analyser.frequencyBinCount);
-
-        const tick = () => {
-          analyser.getByteFrequencyData(data);
-          // Rough pitch proxy: energy-weighted bin in speech band
-          let sum = 0;
-          let w = 0;
-          for (let i = 4; i < 64; i += 1) {
-            sum += i * data[i];
-            w += data[i];
-          }
-          const avg = data.reduce((a, b) => a + b, 0) / data.length;
-          const centroid = w > 0 ? sum / w : 20;
-          const y =
-            height * 0.72 -
-            (centroid / 64) * height * 0.45 -
-            (avg / 255) * height * 0.2;
-          history.push(Math.max(8, Math.min(height - 8, y)));
-          if (history.length > 48) history.shift();
-
-          const d = history
-            .map((yy, i) => {
-              const x = (i / (history.length - 1)) * width;
-              return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${yy.toFixed(1)}`;
-            })
-            .join(" ");
-          setLivePath(d);
-          raf = requestAnimationFrame(tick);
-        };
-        tick();
-      } catch {
-        setLivePath("");
-      }
-    }
-
-    void start();
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      void audioCtx?.close();
-    };
-  }, [listening, active]);
+    const level = Math.max(0, Math.min(100, audioLevel));
+    const y = height * 0.72 - (level / 100) * height * 0.42;
+    const history = historyRef.current;
+    history.push(Math.max(8, Math.min(height - 8, y)));
+    if (history.length > 48) history.shift();
+    return history
+      .map((yy, i) => {
+        const x = (i / (history.length - 1)) * width;
+        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${yy.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [listening, active, audioLevel]);
 
   return (
     <div

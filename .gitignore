@@ -39,9 +39,15 @@ _bank_extract.txt
 _bank_tables.txt
 .tocodex/
 
+# generated media (uploaded to R2; keep out of git)
+/output_audio/
+/output_mascot/
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel

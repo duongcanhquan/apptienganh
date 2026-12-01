@@ -30,6 +30,32 @@ export function pickSupportedAudioMime(): SupportedAudioMime {
   return "";
 }
 
+const VIDEO_MIME_CANDIDATES = [
+  // Prefer video-only-friendly types (preview stream may omit audio)
+  "video/mp4;codecs=avc1.42E01E",
+  "video/mp4",
+  "video/webm;codecs=vp8",
+  "video/webm;codecs=vp9",
+  "video/webm",
+  "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+  "video/mp4;codecs=h264,aac",
+  "video/webm;codecs=vp8,opus",
+  "video/webm;codecs=vp9,opus",
+] as const;
+
+/** Prefer MP4 on iOS Safari; WebM on Chrome/Android. */
+export function pickSupportedVideoMime(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  for (const t of VIDEO_MIME_CANDIDATES) {
+    try {
+      if (MediaRecorder.isTypeSupported(t)) return t;
+    } catch {
+      /* ignore */
+    }
+  }
+  return "";
+}
+
 /** Base mime without codecs — safer for Gemini inlineData. */
 export function mimeBase(mime: string): string {
   return (mime || "audio/webm").split(";")[0].trim() || "audio/webm";
@@ -100,6 +126,17 @@ export function assessHardwareGate(): HardwareGate {
       mediaOk,
       messageVi:
         "Trình duyệt hiện tại không hỗ trợ Micro/Speech. Vui lòng dùng Chrome (Android) hoặc Safari (iOS).",
+    };
+  }
+  // Mic permission OK but no Web Speech (một số WebView/iOS cũ) — vẫn cho chơi + tự chấm
+  if (!speechOk && mediaOk) {
+    return {
+      ok: true,
+      inAppBrowser,
+      speechOk: false,
+      mediaOk,
+      messageVi:
+        "Trình duyệt hỗ trợ Micro nhưng nhận dạng giọng nói hạn chế. Vào trận vẫn chơi được — dùng nút Tự chấm dự phòng nếu mic không nghe.",
     };
   }
   return {

@@ -1,5 +1,7 @@
 "use client";
 
+import { Lightbulb, RefreshCw, Turtle } from "lucide-react";
+
 type Props = {
   slowMo: boolean;
   tip: boolean;
@@ -19,43 +21,56 @@ export function PowerUpBar({
   onSwap,
   disabled,
 }: Props) {
-  const btn =
-    "btn-3d rounded-xl border px-2.5 py-2 text-left text-xs font-semibold shadow transition disabled:cursor-not-allowed disabled:opacity-35 md:text-sm";
+  const pill = (available: boolean) =>
+    `inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-bold transition md:text-[11px] ${
+      available
+        ? "border-slate-200 bg-white text-[#0B1220] shadow-sm hover:border-[#93C5FD] hover:bg-[#E8F1FF]"
+        : "cursor-not-allowed border-slate-100 bg-slate-50 text-[#94A3B8] opacity-40"
+    }`;
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-1 md:justify-start md:gap-1.5">
+      <span className="mr-0.5 hidden text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] sm:inline">
+        Trợ giúp
+      </span>
       <button
         type="button"
         disabled={disabled || !slowMo}
         onClick={onSlowMo}
-        className={`${btn} border-sky-700 bg-gradient-to-b from-sky-400 to-sky-600 text-white`}
+        className={pill(slowMo && !disabled)}
+        title="Slow-Mo 0.65x"
       >
-        <span className="block font-display text-[11px] uppercase tracking-wide">
-          Slow-Mo
+        <Turtle className="h-3.5 w-3.5 text-sky-600" />
+        Slow-Mo 0.65x
+        <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-[#64748B]">
+          {slowMo ? "1" : "0"}
         </span>
-        <span className="opacity-90">0.65x mẫu</span>
       </button>
       <button
         type="button"
         disabled={disabled || !tip}
         onClick={onTip}
-        className={`${btn} border-amber-700 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950`}
+        className={pill(tip && !disabled)}
+        title="Bí kíp Lyon"
       >
-        <span className="block font-display text-[11px] uppercase tracking-wide">
-          Bí kíp Lyon
+        <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+        Bí kíp Lyon
+        <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-[#64748B]">
+          {tip ? "1" : "0"}
         </span>
-        <span className="opacity-90">Lật thẻ 3D</span>
       </button>
       <button
         type="button"
         disabled={disabled || !swap}
         onClick={onSwap}
-        className={`${btn} border-rose-800 bg-gradient-to-b from-rose-400 to-rose-600 text-white`}
+        className={pill(swap && !disabled)}
+        title="Đổi câu"
       >
-        <span className="block font-display text-[11px] uppercase tracking-wide">
-          Đổi câu
+        <RefreshCw className="h-3.5 w-3.5 text-rose-500" />
+        Đổi câu
+        <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-[#64748B]">
+          {swap ? "1" : "0"}
         </span>
-        <span className="opacity-90">1 lần/phiên</span>
       </button>
     </div>
   );

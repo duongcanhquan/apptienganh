@@ -6,6 +6,10 @@ import {
   speechErrorVi,
 } from "@/lib/mediaHardware";
 import {
+  shouldAvoidParallelMicCapture,
+  unlockAllMediaPlayback,
+} from "@/lib/mobileMedia";
+import {
   getSpeechRecognitionConstructor,
   type SpeechRecognitionLike,
 } from "@/lib/speechTypes";
@@ -50,9 +54,12 @@ export function useSpeechRecognition(options: Options = {}) {
   const onHardFailureRef = useRef(onHardFailure);
   const timeoutRef = useRef<number | null>(null);
   const actRef = useRef(act);
-  onFinalRef.current = onFinal;
-  onHardFailureRef.current = onHardFailure;
-  actRef.current = act;
+
+  useEffect(() => {
+    onFinalRef.current = onFinal;
+    onHardFailureRef.current = onHardFailure;
+    actRef.current = act;
+  }, [onFinal, onHardFailure, act]);
 
   const clearListenTimeout = useCallback(() => {
     if (timeoutRef.current != null) {
@@ -72,7 +79,8 @@ export function useSpeechRecognition(options: Options = {}) {
 
   useEffect(() => {
     const Ctor = getSpeechRecognitionConstructor();
-    setSupported(Boolean(Ctor));
+    const ok = Boolean(Ctor);
+    queueMicrotask(() => setSupported(ok));
     if (!Ctor) return;
 
     const recognition = new Ctor();
@@ -171,28 +179,61 @@ export function useSpeechRecognition(options: Options = {}) {
     const recognition = recognitionRef.current;
     if (!recognition) {
       const msg =
-        "Trình duyệt không hỗ trợ Web Speech API — hãy dùng Chrome/Safari hoặc Tự chấm dự phòng.";
+        "Trình duyệt không hỗ trợ nhận dạng giọng nói — hãy dùng nút Tự chấm dự phòng (Đạt/Chưa).";
       setError(msg);
       bumpFailure("unsupported");
+      setForceManual(true);
       return;
     }
     setError(null);
     setInterimTranscript("");
     setFinalTranscript("");
     setConfidence(0);
-    try {
-      recognition.start();
-    } catch {
+
+    const begin = () => {
       try {
-        recognition.abort();
         recognition.start();
-      } catch (err) {
-        const msg =
-          err instanceof Error ? err.message : "Không bắt đầu được mic";
-        setError(msg);
-        bumpFailure("start-failed");
+      } catch {
+        try {
+          recognition.abort();
+          recognition.start();
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : "Không bắt đầu được mic";
+          setError(msg);
+          bumpFailure("start-failed");
+          setForceManual(true);
+        }
       }
+    };
+
+    // Unlock TTS/SFX in the same gesture; on phones avoid getUserMedia probe
+    // (it steals the mic from Web Speech on iOS/Android WebViews).
+    void unlockAllMediaPlayback().catch(() => undefined);
+
+    if (shouldAvoidParallelMicCapture()) {
+      begin();
+      return;
     }
+
+    // Desktop: optional permission warm-up before SpeechRecognition
+    if (navigator.mediaDevices?.getUserMedia) {
+      void navigator.mediaDevices
+        .getUserMedia({ audio: true, video: false })
+        .then((stream) => {
+          stream.getTracks().forEach((t) => t.stop());
+          begin();
+        })
+        .catch(() => {
+          setError(
+            "Không mở được Micro. Hãy cho phép quyền mic rồi bấm lại, hoặc dùng Tự chấm dự phòng.",
+          );
+          bumpFailure("not-allowed");
+          setForceManual(true);
+        });
+      return;
+    }
+    begin();
   }, [bumpFailure]);
 
   const stop = useCallback(() => {

@@ -26,7 +26,10 @@ export const StudioCameraHud = forwardRef<HTMLVideoElement, Props>(
     },
     ref,
   ) {
-    const px = size === "lg" ? "h-48 w-48 md:h-56 md:w-56" : "h-40 w-40";
+    const px =
+      size === "lg"
+        ? "h-28 w-28 sm:h-40 sm:w-40 md:h-52 md:w-52"
+        : "h-24 w-24 sm:h-32 sm:w-32 md:h-40 md:w-40";
     const [tick, setTick] = useState(0);
 
     useEffect(() => {
