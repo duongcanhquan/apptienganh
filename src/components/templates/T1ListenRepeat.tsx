@@ -301,7 +301,10 @@ export function T1ListenRepeat({
 
   useEffect(() => {
     onListeningChange(speech.listening);
-  }, [speech.listening, onListeningChange]);
+    if (!speech.listening && status === "Đang nghe…") {
+      setStatus(null);
+    }
+  }, [speech.listening, onListeningChange, status]);
 
   useEffect(() => {
     finishingRef.current = false;
@@ -315,7 +318,7 @@ export function T1ListenRepeat({
     (async () => {
       // Mobile browsers block autoplay outside the tap gesture — ask user to tap Listen
       if (isTouchMobile()) {
-        setStatus("Chạm «Nghe từ» / «Nghe câu mẫu» rồi bấm mic đỏ để nói.");
+        setStatus(null);
         setBusy(false);
         return;
       }
@@ -392,16 +395,12 @@ export function T1ListenRepeat({
     if (speech.listening) {
       speech.stop();
       void micRecRef.current.stop().catch(() => undefined);
-      setStatus("Đã dừng mic — nói xong hệ thống sẽ chấm điểm tự động.");
+      setStatus(null);
       return;
     }
     stopSpeaking();
     setHoldIt(null);
-    setStatus(
-      longMode
-        ? "🎙️ Đang nghe… hãy đọc cả câu. Hệ thống chấm điểm tự động khi nhận giọng."
-        : `🎙️ Đang nghe… hãy nói “${word}”. Hệ thống chấm điểm tự động khi nhận giọng.`,
-    );
+    setStatus("Đang nghe…");
     listenStartedAtRef.current = Date.now();
     // Parallel MicRecorder steals the mic from Web Speech on phones — skip on mobile
     if (isRound2 && !shouldAvoidParallelMicCapture()) {
@@ -412,12 +411,11 @@ export function T1ListenRepeat({
 
   const playWordModel = async (rate = 1) => {
     setBusy(true);
-    setStatus(`🔊 Đang phát: “${word || speakTarget}”…`);
+    setStatus(null);
     try {
-      const mode = await playSample(question.id, word || speakTarget, { rate });
-      setStatus(mode === "mp3" ? null : "Đã phát bằng giọng máy (TTS).");
+      await playSample(question.id, word || speakTarget, { rate });
     } catch {
-      setStatus("Không phát được mẫu — kiểm tra loa/volume rồi bấm lại Nghe từ.");
+      setStatus("Không phát được — thử lại.");
     } finally {
       setBusy(false);
     }
@@ -426,12 +424,11 @@ export function T1ListenRepeat({
   const playSentenceModel = async (rate = 0.95) => {
     if (!question.longSentence) return;
     setBusy(true);
-    setStatus("🔊 Đang phát câu mẫu…");
+    setStatus(null);
     try {
       await playText(question.longSentence, { rate });
-      setStatus(null);
     } catch {
-      setStatus("Không phát được câu mẫu — thử lại nút Nghe câu.");
+      setStatus("Không phát được câu — thử lại.");
     } finally {
       setBusy(false);
     }
@@ -649,11 +646,13 @@ export function T1ListenRepeat({
         micDisabled={busy}
         onMic={toggleMic}
         status={
-          <>
-            Lượt {attempt}/2 ·{" "}
-            {longMode ? "Đọc câu mẫu" : "Đọc lại từ"}
-            {hasSentence ? " · Có mẫu câu" : ""}
-          </>
+          status ? (
+            status
+          ) : (
+            <>
+              Lượt {attempt}/2 · {longMode ? "Câu" : "Từ"}
+            </>
+          )
         }
         manualEmphasize={speech.forceManual}
         manualDisabled={busy}

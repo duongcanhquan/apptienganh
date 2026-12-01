@@ -100,9 +100,7 @@ export function useSpeechRecognition(options: Options = {}) {
         } catch {
           /* ignore */
         }
-        setError(
-          "Hết thời gian thu âm — hãy thử lại hoặc dùng Tự chấm dự phòng.",
-        );
+        setError("Hết giờ — thử lại hoặc bấm Đạt/Chưa.");
         bumpFailure("timeout");
       }, listenTimeoutMs(actRef.current));
     };
@@ -180,7 +178,7 @@ export function useSpeechRecognition(options: Options = {}) {
     const recognition = recognitionRef.current;
     if (!recognition) {
       const msg =
-        "Trình duyệt không hỗ trợ nhận dạng giọng nói — hãy dùng nút Tự chấm dự phòng (Đạt/Chưa).";
+        "Trình duyệt không hỗ trợ mic — dùng Đạt/Chưa.";
       setError(msg);
       bumpFailure("unsupported");
       setForceManual(true);

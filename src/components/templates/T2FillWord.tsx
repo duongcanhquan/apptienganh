@@ -169,7 +169,7 @@ export function T2FillWord({
         if (passed) {
           setWordPassed(true);
           setStep("sentence");
-          setStatus("Good! Now read the full sentence.");
+          setStatus("Đọc cả câu.");
         } else if (attempt === 1) {
           void finishAttempt(false, false, heardText, "retry");
         } else {
@@ -214,15 +214,11 @@ export function T2FillWord({
     if (busy) return;
     if (speech.listening) {
       speech.stop();
-      setStatus("Đã dừng mic — hệ thống chấm điểm khi nhận đủ câu trả lời.");
+      setStatus(null);
       return;
     }
     stopSpeaking();
-    setStatus(
-      step === "word"
-        ? `🎙️ Đang nghe… nói từ “${answer}”. AI/hệ thống sẽ chấm điểm tự động.`
-        : "🎙️ Đang nghe… hãy đọc cả câu. Hệ thống chấm điểm tự động.",
-    );
+    setStatus("Đang nghe…");
     speech.start();
   };
 
@@ -388,35 +384,33 @@ export function T2FillWord({
 
       <PlayBottomDock
         onListen={() => {
-          setStatus(`🔊 Đang phát: “${answer}”…`);
-          void playSample(question.id, answer, { rate: 1 })
-            .then(() => setStatus(null))
-            .catch(() =>
-              setStatus("Không phát được mẫu — kiểm tra loa rồi thử lại."),
-            );
+          void playSample(question.id, answer, { rate: 1 }).catch(() =>
+            setStatus("Không phát được — thử lại."),
+          );
         }}
         listenDisabled={busy}
         listenLabel="Nghe từ"
         onListenSentence={
           fullSentence
             ? () => {
-                setStatus("🔊 Đang phát câu mẫu…");
-                void playText(fullSentence, { rate: 0.95 })
-                  .then(() => setStatus(null))
-                  .catch(() =>
-                    setStatus("Không phát được câu mẫu — thử lại."),
-                  );
+                void playText(fullSentence, { rate: 0.95 }).catch(() =>
+                  setStatus("Không phát được câu — thử lại."),
+                );
               }
             : undefined
         }
-        listenSentenceLabel="Nghe câu mẫu"
+        listenSentenceLabel="Nghe câu"
         listening={speech.listening}
         micDisabled={busy}
         onMic={toggleMic}
         status={
-          <>
-            Lượt {attempt}/2 · Bước {step === "word" ? "1 – từ" : "2 – câu"}
-          </>
+          status ? (
+            status
+          ) : (
+            <>
+              Lượt {attempt}/2 · {step === "word" ? "Từ" : "Câu"}
+            </>
+          )
         }
         manualEmphasize={speech.forceManual}
         manualDisabled={busy}

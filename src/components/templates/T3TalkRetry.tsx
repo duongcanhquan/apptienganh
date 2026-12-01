@@ -262,7 +262,7 @@ export function T3TalkRetry({
       setUserTranscript(transcript);
       setStep(2);
       setBusy(false);
-      setStatus("Lyon đang nâng cấp Expression Ladder…");
+      setStatus("Đang chấm…");
       onLyonMessage?.(
         localStep1 >= 15 ? "happy" : "encourage",
         optimistic.lyonFeedback,
@@ -307,7 +307,7 @@ export function T3TalkRetry({
         );
       } catch (err) {
         console.error(err);
-        setStatus("Không gọi được AI — dùng câu mẫu để luyện tiếp.");
+        setStatus("AI lỗi — luyện câu mẫu.");
         onLyonMessage?.(
           "encourage",
           "Let’s practice this model sentence.",
@@ -425,9 +425,7 @@ export function T3TalkRetry({
 
       playRetry();
       setStep3Attempt(2);
-      setStatus(
-        `Khớp ${(ratio * 100).toFixed(0)}% · Thử đọc lại lần 2 (chậm hơn một chút).`,
-      );
+      setStatus(`Khớp ${(ratio * 100).toFixed(0)}% — đọc lại lần 2.`);
       onLyonMessage?.(
         "encourage",
         "Almost! Listen again, then repeat the whole sentence.",
@@ -475,9 +473,7 @@ export function T3TalkRetry({
     }
     stopSpeaking();
     setHoldIt(null);
-    setStatus(
-      "🎙️ Đang nghe… hãy nói vào mic. Hệ thống nhận giọng và chấm điểm tự động (không cần bấm Đạt).",
-    );
+    setStatus("Đang nghe…");
     listenStartedAtRef.current = Date.now();
     if (step === 1) startRecording();
     // Parallel MicRecorder fights Web Speech on phones — skip on mobile
@@ -809,12 +805,9 @@ export function T3TalkRetry({
 
       <PlayBottomDock
         onListen={() => {
-          setStatus("🔊 Đang phát mẫu…");
           void playText(sampleTarget, {
             rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
-          })
-            .then(() => setStatus(null))
-            .catch(() => setStatus("Không phát được mẫu — thử lại Nghe mẫu."));
+          }).catch(() => setStatus("Không phát được — thử lại."));
         }}
         listenDisabled={busy}
         listening={speech.listening}
@@ -825,11 +818,8 @@ export function T3TalkRetry({
             status
           ) : (
             <>
-              Chương 4 · Bước {step}/3
+              Bước {step}/3
               {step === 3 ? ` · Lần ${step3Attempt}/2` : ""}
-              {step !== 2
-                ? " · Bấm mic đỏ để nói — hệ thống chấm điểm tự động"
-                : ""}
             </>
           )
         }

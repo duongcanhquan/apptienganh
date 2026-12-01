@@ -1,6 +1,7 @@
 /**
  * Sample audio: R2 MP3 first, Web Speech TTS fallback.
- * DOM-attached <audio> + blob fetch for reliable desktop/phone speakers.
+ * Critical: call audio.play() inside the user-gesture chain — never await
+ * network/unlock before the first play() or Chrome may mute/block output.
  */
 
 import {
@@ -20,17 +21,6 @@ export type PlaySampleOptions = {
 };
 
 let activeAudio: HTMLAudioElement | null = null;
-let objectUrl: string | null = null;
-
-function revokeObjectUrl(): void {
-  if (!objectUrl) return;
-  try {
-    URL.revokeObjectURL(objectUrl);
-  } catch {
-    /* ignore */
-  }
-  objectUrl = null;
-}
 
 function getDomAudio(): HTMLAudioElement {
   if (typeof document === "undefined") return new Audio();
@@ -42,7 +32,8 @@ function getDomAudio(): HTMLAudioElement {
     el.setAttribute("webkit-playsinline", "true");
     el.preload = "auto";
     el.controls = false;
-    el.style.cssText = "position:fixed;width:0;height:0;opacity:0;pointer-events:none";
+    el.style.cssText =
+      "position:fixed;width:0;height:0;opacity:0;pointer-events:none;left:0;top:0";
     document.body.appendChild(el);
   }
   return el;
@@ -62,7 +53,6 @@ export function stopSpeaking(): void {
     }
     activeAudio = null;
   }
-  revokeObjectUrl();
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
       window.speechSynthesis.cancel();
@@ -107,12 +97,11 @@ async function speakWithSynthesis(
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     throw new Error("speechSynthesis is not available");
   }
-
   const clean = String(text || "").trim();
   if (!clean) return;
 
   unlockMediaSync();
-  await unlockAllMediaPlayback().catch(() => undefined);
+  void unlockAllMediaPlayback().catch(() => undefined);
   await ensureVoicesLoaded();
 
   try {
@@ -127,7 +116,7 @@ async function speakWithSynthesis(
   }
 
   if (isLikelyIOS() || isTouchMobile()) {
-    await new Promise((r) => window.setTimeout(r, 40));
+    await new Promise((r) => window.setTimeout(r, 30));
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -184,8 +173,8 @@ async function speakWithSynthesis(
     }, 20);
 
     const guardMs = Math.min(
-      18_000,
-      Math.max(2200, clean.split(/\s+/).length * 420),
+      16_000,
+      Math.max(2000, clean.split(/\s+/).length * 400),
     );
     window.setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
@@ -195,35 +184,15 @@ async function speakWithSynthesis(
   });
 }
 
-async function resolvePlayableUrl(url: string): Promise<string> {
-  try {
-    const res = await fetch(url, { mode: "cors", cache: "force-cache" });
-    if (!res.ok) {
-      const err = new Error(`MP3 fetch ${res.status}`) as Error & {
-        status?: number;
-      };
-      err.status = res.status;
-      throw err;
-    }
-    const blob = await res.blob();
-    if (blob.size < 200) throw new Error("MP3 too small");
-    revokeObjectUrl();
-    objectUrl = URL.createObjectURL(blob);
-    return objectUrl;
-  } catch {
-    return url;
-  }
-}
-
 async function playMp3(
   url: string,
   rate: number,
   signal?: AbortSignal,
 ): Promise<void> {
+  // Sync unlock only — do NOT await before play()
   unlockMediaSync();
-  await unlockAllMediaPlayback().catch(() => undefined);
+  void unlockAllMediaPlayback().catch(() => undefined);
 
-  const playUrl = await resolvePlayableUrl(url);
   const audio = getDomAudio();
   activeAudio = audio;
 
@@ -272,7 +241,6 @@ async function playMp3(
       cleanup();
       activeAudio = null;
       setTtsSpeaking(false);
-      revokeObjectUrl();
       done(() => resolve());
     };
     audio.onerror = () => fail(new Error("Audio element failed"));
@@ -283,41 +251,26 @@ async function playMp3(
     };
 
     audio.muted = false;
-    audio.volume = 1;
     audio.defaultMuted = false;
-    audio.playbackRate = Math.min(1.4, Math.max(0.75, rate));
-    audio.src = playUrl;
+    audio.volume = 1;
+    audio.playbackRate = Math.min(1.35, Math.max(0.75, rate));
+    // Direct CDN URL — keeps play() inside the gesture turn
+    audio.src = url;
     setTtsSpeaking(true);
 
-    const start = () => {
-      const p = audio.play();
-      if (p && typeof p.then === "function") {
-        p.catch((err: unknown) => fail(err));
-      }
-    };
-
-    if (audio.readyState >= 2) start();
-    else {
-      audio.addEventListener("canplay", start, { once: true });
-      try {
-        audio.load();
-      } catch {
-        start();
-      }
+    const p = audio.play();
+    if (p && typeof p.then === "function") {
+      p.catch((err: unknown) => fail(err));
     }
 
     window.setTimeout(() => {
-      if (!settled && (!gotPlaying || audio.paused || audio.muted)) {
-        fail(new Error("MP3 did not become audible"));
+      if (!settled && (!gotPlaying || audio.paused)) {
+        fail(new Error("MP3 did not start"));
       }
-    }, 1500);
+    }, 2000);
   });
 }
 
-/**
- * Play sample for question id.
- * 1) R2 MP3  2) speechSynthesis fallback
- */
 export async function playSample(
   questionId: string,
   text: string,
@@ -336,7 +289,7 @@ export async function playSample(
       return "mp3";
     } catch (err) {
       if (signal?.aborted) throw err;
-      console.warn("[tts] MP3 failed → TTS", err);
+      console.warn("[tts] MP3 → TTS", err);
     }
   }
 
