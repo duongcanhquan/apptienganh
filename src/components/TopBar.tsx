@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { TopBarBrandMark } from "@/components/BrandLogos";
 import { ProgressDots } from "./ProgressDots";
 import { ACT_META, type RoundNumber } from "@/types/game";
 
@@ -51,6 +52,7 @@ export function TopBar({
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
+          <TopBarBrandMark />
           <button
             type="button"
             onClick={onExit}

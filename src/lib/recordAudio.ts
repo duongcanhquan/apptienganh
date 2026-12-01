@@ -1,16 +1,16 @@
-/** Capture a short mic clip (default ≤6s) as base64 webm/ogg for multimodal scoring. */
+/** Capture a short mic clip as base64 for multimodal scoring (32kbps). */
 
-import { mimeBase, pickSupportedAudioMime } from "@/lib/mediaHardware";
+import { mimeBase } from "@/lib/mediaHardware";
+import {
+  createLightweightRecorder,
+  stopMediaStream,
+} from "@/lib/performanceAndHardware";
 
 export type AudioClip = {
   base64: string;
   mimeType: string;
   durationMs: number;
 };
-
-function pickMime(): string {
-  return pickSupportedAudioMime();
-}
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -34,12 +34,13 @@ export async function recordAudioClip(
 
   let stream: MediaStream | null = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = pickMime();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
     const chunks: Blob[] = [];
-    const recorder = mimeType
-      ? new MediaRecorder(stream, { mimeType })
-      : new MediaRecorder(stream);
+    const recorder = createLightweightRecorder(stream, {
+      audioBitsPerSecond: 32_000,
+    });
 
     const stopped = new Promise<Blob>((resolve) => {
       recorder.ondataavailable = (e) => {
@@ -48,7 +49,7 @@ export async function recordAudioClip(
       recorder.onstop = () => {
         resolve(
           new Blob(chunks, {
-            type: recorder.mimeType || mimeType || "audio/webm",
+            type: recorder.mimeType || "audio/webm",
           }),
         );
       };
@@ -61,13 +62,13 @@ export async function recordAudioClip(
     const base64 = await blobToBase64(blob);
     return {
       base64,
-      mimeType: mimeBase(blob.type || mimeType || "audio/webm"),
+      mimeType: mimeBase(blob.type || "audio/webm"),
       durationMs: maxMs,
     };
   } catch {
     return null;
   } finally {
-    stream?.getTracks().forEach((t) => t.stop());
+    stopMediaStream(stream);
   }
 }
 
@@ -83,12 +84,13 @@ export async function recordWhile(
 
   let stream: MediaStream | null = null;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = pickMime();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
     const chunks: Blob[] = [];
-    const recorder = mimeType
-      ? new MediaRecorder(stream, { mimeType })
-      : new MediaRecorder(stream);
+    const recorder = createLightweightRecorder(stream, {
+      audioBitsPerSecond: 32_000,
+    });
 
     const stopped = new Promise<Blob>((resolve) => {
       recorder.ondataavailable = (e) => {
@@ -97,7 +99,7 @@ export async function recordWhile(
       recorder.onstop = () => {
         resolve(
           new Blob(chunks, {
-            type: recorder.mimeType || mimeType || "audio/webm",
+            type: recorder.mimeType || "audio/webm",
           }),
         );
       };
@@ -120,14 +122,14 @@ export async function recordWhile(
     const base64 = await blobToBase64(blob);
     return {
       base64,
-      mimeType: mimeBase(blob.type || mimeType || "audio/webm"),
+      mimeType: mimeBase(blob.type || "audio/webm"),
       durationMs: maxMs,
     };
   } catch {
     await work().catch(() => undefined);
     return null;
   } finally {
-    stream?.getTracks().forEach((t) => t.stop());
+    stopMediaStream(stream);
   }
 }
 

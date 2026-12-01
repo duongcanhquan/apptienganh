@@ -28,6 +28,17 @@ export type ScoreOutcome = {
   correctedSentence?: string;
   userTranscript?: string;
   videoUrl?: string | null;
+  answerDurationMs?: number;
+  audioEnriching?: boolean;
+  pronunciationErrors?: string[];
+  intonationScore?: number;
+  fluencyWpm?: number;
+  expressionLadder?: {
+    userSaid: string;
+    grammarFixed: string;
+    nativeProVersion: string;
+    nativeWhy?: string;
+  };
 };
 
 function applyAttemptMultiplier(
@@ -221,6 +232,8 @@ export function finalizeRound4(params: {
   correctedSentence?: string;
   userTranscript?: string;
   videoUrl?: string | null;
+  expressionLadder?: ScoreOutcome["expressionLadder"];
+  answerDurationMs?: number;
 }): ScoreOutcome {
   const maxScore = 40;
   const step1 = Math.max(0, Math.min(25, Math.round(params.step1Score)));
@@ -241,5 +254,7 @@ export function finalizeRound4(params: {
     correctedSentence: params.correctedSentence,
     userTranscript: params.userTranscript,
     videoUrl: params.videoUrl ?? null,
+    expressionLadder: params.expressionLadder,
+    answerDurationMs: params.answerDurationMs,
   };
 }

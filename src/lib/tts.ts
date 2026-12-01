@@ -3,6 +3,7 @@
  */
 
 import { fetchWithTimeout } from "@/lib/mediaHardware";
+import { r2AudioUrl } from "@/lib/performanceAndHardware";
 import { setTtsSpeaking } from "@/lib/ttsSpeaking";
 
 export type TtsRate = number;
@@ -17,12 +18,6 @@ export type PlaySampleOptions = {
 
 let activeAudio: HTMLAudioElement | null = null;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
-
-function r2AudioUrl(questionId: string): string | null {
-  const base = process.env.NEXT_PUBLIC_R2_BASE_URL?.replace(/\/$/, "");
-  if (!base) return null;
-  return `${base}/audio/${questionId}.mp3`;
-}
 
 export function stopSpeaking(): void {
   if (activeAudio) {

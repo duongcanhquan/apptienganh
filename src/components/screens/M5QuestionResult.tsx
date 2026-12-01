@@ -92,12 +92,57 @@ export function M5QuestionResult() {
             </p>
           )}
 
-          {isRound4 && lastQuestionResult?.correctedSentence ? (
+          {isRound4 && lastQuestionResult?.expressionLadder ? (
+            <div className="mt-3 space-y-2 rounded-2xl bg-brand-soft/60 p-3 text-sm">
+              <p className="font-display text-[11px] font-bold uppercase tracking-wider text-brand">
+                Expression Ladder
+              </p>
+              <p>
+                <span className="text-ink/45">1 · </span>
+                {lastQuestionResult.expressionLadder.userSaid.replace(
+                  /【|】/g,
+                  "",
+                )}
+              </p>
+              <p className="font-semibold text-brand">
+                <span className="font-normal text-ink/45">2 · </span>
+                {lastQuestionResult.expressionLadder.grammarFixed}
+              </p>
+              <p className="font-semibold text-ink">
+                <span className="font-normal text-ink/45">3 · </span>
+                {lastQuestionResult.expressionLadder.nativeProVersion}
+              </p>
+              {lastQuestionResult.expressionLadder.nativeWhy ? (
+                <p className="text-xs text-ink/55">
+                  {lastQuestionResult.expressionLadder.nativeWhy}
+                </p>
+              ) : null}
+            </div>
+          ) : isRound4 && lastQuestionResult?.correctedSentence ? (
             <p className="mt-3 text-base text-brand">
               Câu chỉnh sửa:{" "}
               <span className="font-semibold">
                 {lastQuestionResult.correctedSentence}
               </span>
+            </p>
+          ) : null}
+
+          {lastQuestionResult?.audioEnriching ? (
+            <p className="mt-2 animate-sq-blink text-xs font-semibold text-brand">
+              Lyon đang bổ sung chi tiết phát âm / ngữ điệu…
+            </p>
+          ) : null}
+          {lastQuestionResult?.intonationScore != null ? (
+            <p className="mt-2 text-sm text-ink/60">
+              Ngữ điệu {lastQuestionResult.intonationScore}/100
+              {lastQuestionResult.fluencyWpm
+                ? ` · ~${lastQuestionResult.fluencyWpm} wpm`
+                : ""}
+            </p>
+          ) : null}
+          {lastQuestionResult?.pronunciationErrors?.length ? (
+            <p className="mt-1 text-sm text-accent">
+              Âm vị: {lastQuestionResult.pronunciationErrors.join(", ")}
             </p>
           ) : null}
 

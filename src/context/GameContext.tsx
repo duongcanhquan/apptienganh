@@ -19,6 +19,10 @@ import {
 } from "@/lib/boons";
 import { generateVerificationId } from "@/lib/jobReadiness";
 import {
+  detectMicroBadges,
+  type MicroBadgeId,
+} from "@/lib/microBadges";
+import {
   applyLogToSession,
   clearSession,
   extractWrongWords,
@@ -28,6 +32,10 @@ import {
   saveSession,
   type PersistedSession,
 } from "@/lib/sessionEngine";
+import {
+  normalizeClassroomSeed,
+  randomClassroomSeed,
+} from "@/lib/seededRandom";
 import {
   ROUND_INTRO,
   ROUND_MAX,
@@ -94,6 +102,9 @@ const initialState: InternalState = {
   partnerTrust: 55,
   intonationSamples: [],
   verificationId: "",
+  classroomSeed: "",
+  pendingBadge: null,
+  earnedBadges: [],
   picking: false,
   adaptiveLevel: "medium",
   consecutiveCorrect: 0,
@@ -119,6 +130,7 @@ function persistFromState(s: InternalState): PersistedSession {
     partnerTrust: s.partnerTrust,
     intonationSamples: s.intonationSamples,
     verificationId: s.verificationId,
+    classroomSeed: s.classroomSeed,
   };
 }
 
@@ -137,6 +149,10 @@ type GameContextValue = GameState & {
   setTopic: (topic: TopicFilter) => void;
   setLevel: (level: LevelFilter) => void;
   setMode: (mode: SentenceMode) => void;
+  setClassroomSeed: (seed: string) => void;
+  rollClassroomSeed: () => void;
+  clearPendingBadge: () => void;
+  enrichLastResult: (patch: Partial<QuestionResult>) => void;
   setDeviceReady: (mic: boolean, camera: boolean) => void;
   setAttempt: (attempt: 1 | 2) => void;
   setLyon: (mood: GameState["lyonMood"], speech?: string) => void;
@@ -197,6 +213,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       partnerTrust: saved.partnerTrust ?? 55,
       intonationSamples: saved.intonationSamples ?? [],
       verificationId: saved.verificationId || "",
+      classroomSeed: saved.classroomSeed || "",
     }));
   }, []);
 
@@ -219,6 +236,40 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const setMode = useCallback((mode: SentenceMode) => {
     setState((prev) => ({ ...prev, mode }));
+  }, []);
+
+  const setClassroomSeed = useCallback((seed: string) => {
+    setState((prev) => ({
+      ...prev,
+      classroomSeed: normalizeClassroomSeed(seed),
+    }));
+  }, []);
+
+  const rollClassroomSeed = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      classroomSeed: randomClassroomSeed(),
+    }));
+  }, []);
+
+  const clearPendingBadge = useCallback(() => {
+    setState((prev) => ({ ...prev, pendingBadge: null }));
+  }, []);
+
+  const enrichLastResult = useCallback((patch: Partial<QuestionResult>) => {
+    setState((prev) => {
+      if (!prev.lastQuestionResult) return prev;
+      const merged = { ...prev.lastQuestionResult, ...patch, audioEnriching: false };
+      const results = prev.currentRoundResults.map((r) =>
+        r.questionId === merged.questionId ? { ...r, ...patch, audioEnriching: false } : r,
+      );
+      return {
+        ...prev,
+        lastQuestionResult: merged,
+        currentRoundResults: results,
+        lyonSpeech: patch.feedback || prev.lyonSpeech,
+      };
+    });
   }, []);
 
   const setDeviceReady = useCallback((mic: boolean, camera: boolean) => {
@@ -298,6 +349,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       usedIds: prev.usedIds,
       adaptiveLevel: prev.adaptiveLevel,
       count: 4,
+      classroomSeed: prev.classroomSeed,
     });
 
     setState((s) => ({
@@ -319,23 +371,32 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const startGame = useCallback(() => {
     unlockAudio();
     const vid = generateVerificationId();
-    setState((prev) => ({
-      ...prev,
-      screen: "M3",
-      currentRound: 1,
-      roundResults: [],
-      aiReport: null,
-      boons: emptyBoons(),
-      showBoonSelect: false,
-      boonOffer: [],
-      partnerTrust: 55,
-      intonationSamples: [],
-      verificationId: vid,
-      shields: 3,
-      powerUps: { slowMo: true, tip: true, swap: true },
-      lyonMood: "happy",
-      lyonSpeech: ROUND_INTRO[1],
-    }));
+    setState((prev) => {
+      const seed =
+        normalizeClassroomSeed(prev.classroomSeed) || randomClassroomSeed();
+      return {
+        ...prev,
+        classroomSeed: seed,
+        screen: "M3",
+        currentRound: 1,
+        roundResults: [],
+        aiReport: null,
+        boons: emptyBoons(),
+        showBoonSelect: false,
+        boonOffer: [],
+        partnerTrust: 55,
+        intonationSamples: [],
+        verificationId: vid,
+        shields: 3,
+        powerUps: { slowMo: true, tip: true, swap: true },
+        pendingBadge: null,
+        earnedBadges: [],
+        lyonMood: "happy",
+        lyonSpeech: seed
+          ? `${ROUND_INTRO[1]} · Mã đề lớp ${seed}`
+          : ROUND_INTRO[1],
+      };
+    });
   }, []);
 
   const submitQuestionResult = useCallback(
@@ -432,6 +493,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
         if (full.score > 0) playCorrect();
         else playRetry();
 
+        const badgeIds = detectMicroBadges({
+          answerDurationMs: result.answerDurationMs,
+          attempt: result.attempt,
+          score: finalScore,
+          maxScore: ambitionUsed ? result.maxScore * 2 : result.maxScore,
+          comboAfter: nextCombo,
+          prevAttemptFailed: result.attempt === 2,
+        });
+        const newBadges = badgeIds.filter((id) => !prev.earnedBadges.includes(id));
+        const pendingBadge: MicroBadgeId | null = newBadges[0] ?? null;
+
         return {
           ...prev,
           screen: "M5",
@@ -449,6 +521,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
           currentRoundResults: [...withoutDup, full],
           roundScore: withoutDup.reduce((s, r) => s + r.score, 0) + full.score,
           currentScore: sessionPatch.totalScore,
+          earnedBadges: [...prev.earnedBadges, ...newBadges],
+          pendingBadge,
           lyonMood: feverMode
             ? "fever"
             : full.score > 0
@@ -640,6 +714,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       topic: prev.topic,
       level: prev.level,
       mode: prev.mode,
+      classroomSeed: prev.classroomSeed,
       adaptiveLevel: prev.adaptiveLevel,
       powerUps: { slowMo: true, tip: true, swap: true },
       shields: 3,
@@ -647,6 +722,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       partnerTrust: 55,
       intonationSamples: [],
       verificationId: generateVerificationId(),
+      earnedBadges: [],
+      pendingBadge: null,
       screen: "M3",
       currentRound: 1,
       lyonSpeech: "Lượt mới — không trùng câu đã hỏi trong phiên này!",
@@ -695,6 +772,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
       usedIds: [...prev.usedIds, ...prev.roundQuestions.map((q) => q.id)],
       adaptiveLevel: prev.adaptiveLevel,
       count: 1,
+      classroomSeed: prev.classroomSeed
+        ? `${prev.classroomSeed}-swap`
+        : undefined,
     });
     const replacement = picked.questions[0];
     if (!replacement) return null;
@@ -743,6 +823,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       setTopic,
       setLevel,
       setMode,
+      setClassroomSeed,
+      rollClassroomSeed,
+      clearPendingBadge,
+      enrichLastResult,
       setDeviceReady,
       setAttempt,
       setLyon,
@@ -776,6 +860,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setTopic,
     setLevel,
     setMode,
+    setClassroomSeed,
+    rollClassroomSeed,
+    clearPendingBadge,
+    enrichLastResult,
     setDeviceReady,
     setAttempt,
     setLyon,

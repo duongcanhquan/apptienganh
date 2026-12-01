@@ -2,6 +2,10 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo } from "react";
+import {
+  detectPerformanceMode,
+  particleBudget,
+} from "@/lib/performanceAndHardware";
 import type { RoundNumber, ScreenId } from "@/types/game";
 
 export type BgMood =
@@ -69,25 +73,27 @@ const THEMES: Record<
 };
 
 function FloatingOrbs({ mood }: { mood: BgMood }) {
-  const orbs = useMemo(
-    () =>
-      Array.from({ length: mood === "r4" ? 5 : 7 }, (_, i) => ({
-        id: i,
-        size: 40 + (i % 4) * 28,
-        left: `${8 + ((i * 17) % 80)}%`,
-        top: `${10 + ((i * 23) % 70)}%`,
-        delay: i * 0.4,
-        duration: 10 + (i % 5) * 2,
-      })),
-    [mood],
-  );
+  const low = detectPerformanceMode();
+  const orbs = useMemo(() => {
+    const n = particleBudget(mood === "r4" ? 5 : 7);
+    return Array.from({ length: n }, (_, i) => ({
+      id: i,
+      size: 40 + (i % 4) * 28,
+      left: `${8 + ((i * 17) % 80)}%`,
+      top: `${10 + ((i * 23) % 70)}%`,
+      delay: i * 0.4,
+      duration: 10 + (i % 5) * 2,
+    }));
+  }, [mood]);
+
+  if (low && orbs.length === 0) return null;
 
   return (
     <>
       {orbs.map((o) => (
         <motion.div
           key={o.id}
-          className="absolute rounded-full blur-2xl"
+          className={`absolute rounded-full ${low ? "blur-md" : "blur-2xl"}`}
           style={{
             width: o.size,
             height: o.size,
@@ -100,10 +106,14 @@ function FloatingOrbs({ mood }: { mood: BgMood }) {
                   ? "rgba(255,255,255,0.45)"
                   : "rgba(255,255,255,0.35)",
           }}
-          animate={{ y: [0, -24, 0], x: [0, 12, 0], opacity: [0.35, 0.7, 0.35] }}
+          animate={
+            low
+              ? { opacity: 0.45 }
+              : { y: [0, -24, 0], x: [0, 12, 0], opacity: [0.35, 0.7, 0.35] }
+          }
           transition={{
             duration: o.duration,
-            repeat: Infinity,
+            repeat: low ? 0 : Infinity,
             delay: o.delay,
             ease: "easeInOut",
           }}
@@ -172,6 +182,7 @@ function Sunburst() {
 export function DynamicBackground({ screen, round = 1 }: Props) {
   const mood = resolveBgMood(screen, round);
   const theme = THEMES[mood];
+  const low = detectPerformanceMode();
 
   return (
     <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -183,12 +194,12 @@ export function DynamicBackground({ screen, round = 1 }: Props) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.7 }}
+          transition={{ duration: low ? 0.2 : 0.7 }}
         >
           <FloatingOrbs mood={mood} />
-          {(mood === "lobby" || mood === "r1") && <SoftClouds />}
+          {!low && (mood === "lobby" || mood === "r1") && <SoftClouds />}
           {mood === "r4" && <Spotlight />}
-          {mood === "celebration" && <Sunburst />}
+          {!low && mood === "celebration" && <Sunburst />}
         </motion.div>
       </AnimatePresence>
     </div>

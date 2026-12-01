@@ -8,11 +8,23 @@ export type EvaluateR4Request = {
   userTranscript: string;
 };
 
+export type ExpressionLadder = {
+  userSaid: string;
+  grammarFixed: string;
+  nativeProVersion: string;
+  nativeWhy: string;
+};
+
 export type EvaluateR4Response = {
   step1Score: number;
   weakWords: string[];
   correctedSentence: string;
   lyonFeedback: string;
+  userSaid: string;
+  grammarFixed: string;
+  nativeProVersion: string;
+  nativeWhy: string;
+  expressionLadder: ExpressionLadder;
 };
 
 function clampScore(n: unknown): number {
@@ -27,6 +39,17 @@ function asStringArray(value: unknown, max = 2): string[] {
     .map((v) => String(v ?? "").trim())
     .filter(Boolean)
     .slice(0, max);
+}
+
+function markWeakWords(text: string, weak: string[]): string {
+  if (!text) return text;
+  let out = text;
+  for (const w of weak) {
+    if (!w) continue;
+    const re = new RegExp(`\\b(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\b`, "gi");
+    out = out.replace(re, "【$1】");
+  }
+  return out;
 }
 
 /** Offline heuristic when GEMINI_API_KEY is missing or the model fails. */
@@ -56,16 +79,40 @@ function heuristicEvaluate(body: EvaluateR4Request): EvaluateR4Response {
     .filter((w) => w.length > 3 && !sampleTokens.includes(w))
     .slice(0, 2);
 
+  const grammarFixed =
+    body.sampleAnswer ||
+    (body.userTranscript
+      ? body.userTranscript.charAt(0).toUpperCase() +
+        body.userTranscript.slice(1).replace(/\s+/g, " ").trim()
+      : "");
+  const nativePro =
+    body.sampleAnswer ||
+    grammarFixed ||
+    "I'd be happy to walk you through that clearly.";
+  const userSaid = markWeakWords(body.userTranscript, weakWords);
+
   return {
     step1Score,
     weakWords:
       weakWords.length > 0
         ? weakWords
         : words.slice(-2).filter((w) => w.length > 2),
-    correctedSentence: body.sampleAnswer || body.userTranscript,
+    correctedSentence: grammarFixed,
     lyonFeedback: longEnough && usedHint
       ? "Nice try! Let’s polish a couple of words."
       : "Good effort — use a hint word and make a full sentence.",
+    userSaid,
+    grammarFixed,
+    nativeProVersion: nativePro,
+    nativeWhy:
+      "Câu bản xứ nghe tự tin hơn, dùng cấu trúc tự nhiên và từ vựng chuyên nghiệp hơn.",
+    expressionLadder: {
+      userSaid,
+      grammarFixed,
+      nativeProVersion: nativePro,
+      nativeWhy:
+        "Câu bản xứ nghe tự tin hơn, dùng cấu trúc tự nhiên và từ vựng chuyên nghiệp hơn.",
+    },
   };
 }
 
@@ -106,7 +153,7 @@ export async function POST(req: Request) {
   try {
     const ai = new GoogleGenAI({ apiKey });
     const prompt = `You are Lyon, a friendly English speaking coach for Vietnamese college students.
-Score the student's spoken answer for Round 4 of Speak Quest.
+Score the student's spoken answer for Round 4 of Speak Quest (Expression Ladder — 3 tiers).
 
 Question: ${question}
 Hint keywords (student should use at least one): ${hints.join(", ") || "(none)"}
@@ -117,12 +164,16 @@ Rubric for step1Score (integer 0–25):
 - Award points for: sentence length >= 6 words, using at least 1 hint keyword, staying on topic.
 - Be fair to ESL learners; minor grammar mistakes are OK if meaning is clear.
 
-Also return:
-- weakWords: up to 2 words from the student's transcript that are weak (grammar/pronunciation/awkward). Prefer words that appear in the transcript.
-- correctedSentence: one natural complete English sentence preserving the student's idea (fix grammar, keep meaning). Prefer using hint keywords when natural.
+Also return a 3-tier Expression Ladder:
+- userSaid: the student's original idea; mark up to 2 weak words by wrapping them in 【】 (fullwidth brackets), e.g. "I 【go】 to school yesterday".
+- grammarFixed: correct basic grammar while keeping the student's meaning (one complete sentence).
+- nativeProVersion: a polished professional / native-style upgrade of the same idea (one complete sentence).
+- nativeWhy: one short Vietnamese sentence explaining why nativeProVersion sounds better.
+- weakWords: up to 2 weak words from the transcript (plain words, no brackets).
+- correctedSentence: same as grammarFixed (compat).
 - lyonFeedback: one short friendly English coaching sentence.
 
-Return ONLY JSON with keys: step1Score, weakWords, correctedSentence, lyonFeedback.`;
+Return ONLY JSON with keys: step1Score, weakWords, correctedSentence, lyonFeedback, userSaid, grammarFixed, nativeProVersion, nativeWhy.`;
 
     const response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
@@ -149,16 +200,39 @@ Return ONLY JSON with keys: step1Score, weakWords, correctedSentence, lyonFeedba
       }
     }
 
+    const weakWords = asStringArray(parsed.weakWords, 2);
+    const grammarFixed =
+      String(parsed.grammarFixed ?? parsed.correctedSentence ?? "").trim() ||
+      sampleAnswer ||
+      userTranscript;
+    const nativePro =
+      String(parsed.nativeProVersion ?? "").trim() ||
+      sampleAnswer ||
+      grammarFixed;
+    const nativeWhy =
+      String(parsed.nativeWhy ?? "").trim() ||
+      "Câu bản xứ nghe tự nhiên và chuyên nghiệp hơn.";
+    const userSaid =
+      String(parsed.userSaid ?? "").trim() ||
+      markWeakWords(userTranscript, weakWords);
+
     const result: EvaluateR4Response = {
       step1Score: clampScore(parsed.step1Score),
-      weakWords: asStringArray(parsed.weakWords, 2),
-      correctedSentence:
-        String(parsed.correctedSentence ?? "").trim() ||
-        sampleAnswer ||
-        userTranscript,
+      weakWords,
+      correctedSentence: grammarFixed,
       lyonFeedback:
         String(parsed.lyonFeedback ?? "").trim() ||
         "Let’s practice the corrected sentence together.",
+      userSaid,
+      grammarFixed,
+      nativeProVersion: nativePro,
+      nativeWhy,
+      expressionLadder: {
+        userSaid,
+        grammarFixed,
+        nativeProVersion: nativePro,
+        nativeWhy,
+      },
     };
 
     return NextResponse.json(result);

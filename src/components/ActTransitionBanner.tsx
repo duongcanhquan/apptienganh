@@ -1,7 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Image from "next/image";
 import { useEffect } from "react";
+import { BRAND_ASSETS } from "@/components/BrandLogos";
 import { playWhoosh } from "@/lib/sfx";
 import { ACT_META, type RoundNumber } from "@/types/game";
 
@@ -67,6 +69,16 @@ export function ActTransitionBanner({
             exit={{ scale: 1.05, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 22, delay: 0.12 }}
           >
+            <div className="mx-auto mb-3 flex h-12 w-28 items-center justify-center overflow-hidden rounded-lg bg-black/50">
+              <Image
+                src={BRAND_ASSETS.vietmyWhite}
+                alt=""
+                width={112}
+                height={48}
+                className="h-11 w-auto object-contain"
+                aria-hidden
+              />
+            </div>
             <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-amber-300">
               Act {act} / 4
             </p>

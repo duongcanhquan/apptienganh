@@ -2,6 +2,7 @@
 
 import { toPng } from "html-to-image";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ScorecardBrandLockup } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
@@ -166,9 +167,7 @@ export function M7Summary() {
         >
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-amber-100/50 via-transparent to-sky-100/40" />
           <div className="relative text-center">
-            <p className="font-display text-xs font-bold uppercase tracking-[0.25em] text-brand">
-              Speak Quest · Real-world Assessment
-            </p>
+            <ScorecardBrandLockup />
             <p className="mt-2 text-sm text-ink/60">
               {studentName.trim() || "Người chơi ẩn danh"}
               {studentId.trim() ? ` · ${studentId.trim()}` : ""}

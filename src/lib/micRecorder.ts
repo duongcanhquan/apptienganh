@@ -1,6 +1,10 @@
-/** Lightweight MediaRecorder controller — Chrome + iOS Safari MIME probing. */
+/** Lightweight MediaRecorder — 32kbps mono for fast Gemini uploads. */
 
-import { mimeBase, pickSupportedAudioMime } from "@/lib/mediaHardware";
+import { mimeBase } from "@/lib/mediaHardware";
+import {
+  createLightweightRecorder,
+  stopMediaStream,
+} from "@/lib/performanceAndHardware";
 
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -25,14 +29,18 @@ export class MicRecorder {
   async start(): Promise<boolean> {
     await this.stop().catch(() => undefined);
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = pickSupportedAudioMime();
-      this.mimeType = mime;
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
+      });
       this.chunks = [];
-      this.recorder = mime
-        ? new MediaRecorder(this.stream, { mimeType: mime })
-        : new MediaRecorder(this.stream);
-      this.mimeType = this.recorder.mimeType || mime || "audio/webm";
+      this.recorder = createLightweightRecorder(this.stream, {
+        audioBitsPerSecond: 32_000,
+      });
+      this.mimeType = this.recorder.mimeType || "audio/webm";
       this.recorder.ondataavailable = (e) => {
         if (e.data.size > 0) this.chunks.push(e.data);
       };
@@ -79,7 +87,7 @@ export class MicRecorder {
   }
 
   private cleanupStream() {
-    this.stream?.getTracks().forEach((t) => t.stop());
+    stopMediaStream(this.stream);
     this.stream = null;
   }
 }

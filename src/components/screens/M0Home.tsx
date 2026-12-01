@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  EQuestAffiliationBar,
+  HomeBrandHeader,
+} from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell, Panel } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
@@ -34,6 +38,9 @@ export function M0Home() {
     setTopic,
     setLevel,
     setMode,
+    setClassroomSeed,
+    rollClassroomSeed,
+    classroomSeed,
     setDeviceReady,
     micReady,
     cameraReady,
@@ -154,48 +161,35 @@ export function M0Home() {
 
   return (
     <ScreenShell>
-      <div className="mb-1 flex shrink-0 items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-block h-3 w-3 rounded-full bg-[#1E4FA3]" />
-            <span className="inline-block h-3 w-3 rounded-full bg-[#D32F2F]" />
-            <p className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-brand md:text-xs">
-              Cao đẳng Việt Mỹ Hà Nội
-            </p>
-          </div>
-          <h1 className="font-display bg-gradient-to-r from-[#1E4FA3] via-brand-bright to-[#D32F2F] bg-clip-text text-4xl font-black tracking-tight text-transparent md:text-5xl">
-            Speak Quest
-          </h1>
-          <p className="text-xs font-semibold text-ink/45 md:text-sm">
-            V3.1 · Real-world Assessment · 240 câu
-          </p>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setShowLookup(true)}
-            className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
-          >
-            Tra cứu Mã Phiếu
-          </button>
-          <button
-            type="button"
-            onClick={newSession}
-            className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
-            title="Xóa usedIds & bắt đầu phiên mới"
-          >
-            Phiên mới
-          </button>
-          <button
-            type="button"
-            onClick={openGuide}
-            className="btn-3d flex h-11 w-11 items-center justify-center rounded-full border-brand-dark bg-gradient-to-b from-brand-bright to-brand text-xl font-black text-white shadow-lg"
-            aria-label="Hướng dẫn"
-          >
-            ?
-          </button>
-        </div>
-      </div>
+      <HomeBrandHeader
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowLookup(true)}
+              className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
+            >
+              Tra cứu Mã Phiếu
+            </button>
+            <button
+              type="button"
+              onClick={newSession}
+              className="rounded-full border border-brand/20 bg-white/80 px-3 py-2 text-xs font-semibold text-brand shadow-sm"
+              title="Xóa usedIds & bắt đầu phiên mới"
+            >
+              Phiên mới
+            </button>
+            <button
+              type="button"
+              onClick={openGuide}
+              className="btn-3d flex h-11 w-11 items-center justify-center rounded-full border-brand-dark bg-gradient-to-b from-brand-bright to-brand text-xl font-black text-white shadow-lg"
+              aria-label="Hướng dẫn"
+            >
+              ?
+            </button>
+          </>
+        }
+      />
 
       <Panel className="sq-scroll mt-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-2">
         <div className="flex justify-center">
@@ -265,6 +259,40 @@ export function M0Home() {
           </div>
         </section>
 
+        <section className="rounded-2xl border border-brand/15 bg-white/80 px-3 py-3">
+          <p className="mb-1 font-display text-xs font-bold uppercase tracking-wider text-ink/50">
+            Mã đề lớp học (4 số)
+          </p>
+          <p className="mb-2 text-[11px] text-ink/50">
+            Cùng mã → cùng 16 câu trên mọi máy (không cần phòng chơi realtime).
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="4821"
+              value={classroomSeed}
+              onChange={(e) => setClassroomSeed(e.target.value)}
+              className="w-24 rounded-xl border border-ink/10 bg-white px-3 py-2 font-mono text-center text-lg font-bold tracking-[0.2em] outline-none ring-brand focus:ring-2"
+              aria-label="Mã đề lớp học"
+            />
+            <button
+              type="button"
+              onClick={rollClassroomSeed}
+              className="rounded-xl border border-brand/30 bg-brand-soft px-3 py-2 text-xs font-bold text-brand"
+            >
+              Sinh mã
+            </button>
+            {classroomSeed ? (
+              <span className="text-xs font-semibold text-correct">
+                Đang dùng · {classroomSeed}
+              </span>
+            ) : (
+              <span className="text-xs text-ink/45">Để trống = tự sinh khi bắt đầu</span>
+            )}
+          </div>
+        </section>
+
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/70 bg-white/75 px-3 py-2.5">
           <div className="text-xs text-ink/65 md:text-sm">
             Mic {micReady ? "✅" : "—"} · Camera {cameraReady ? "✅" : "—"}
@@ -302,11 +330,13 @@ export function M0Home() {
         >
           BẮT ĐẦU BÀI TEST
         </Button>
+
+        <EQuestAffiliationBar className="mt-1" />
       </Panel>
 
       <Modal
         open={showGuide}
-        title="Hướng dẫn Speak Quest V3.1"
+        title="Hướng dẫn Speak Quest V4.0"
         onClose={closeGuide}
         actions={
           <Button onClick={closeGuide} className="w-full sm:w-auto">
@@ -316,7 +346,8 @@ export function M0Home() {
       >
         <ul className="list-disc space-y-2 pl-5 text-left text-sm">
           <li>Không đăng nhập — tiến trình lưu sessionStorage (mất khi đóng tab).</li>
-          <li>4 Chương + Boons + Trust Meter + CEFR phiếu điểm.</li>
+          <li>Mã đề lớp 4 số: cùng mã → cùng 16 câu trên mọi máy trong lớp.</li>
+          <li>Chấm điểm lai: điểm cục bộ tức thì + Gemini bổ sung âm vị/ngữ điệu.</li>
           <li>Mic lỗi ×2 sẽ nổi bật nút Tự chấm dự phòng.</li>
           <li>Giảng viên tra cứu mã SQ-VMH-XXXX ở nút “Tra cứu Mã Phiếu”.</li>
         </ul>

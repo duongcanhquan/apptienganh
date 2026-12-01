@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActTransitionBanner } from "@/components/ActTransitionBanner";
 import { BoonSelectionModal } from "@/components/BoonSelectionModal";
 import { DynamicBackground } from "@/components/DynamicBackground";
+import { MicroBadgeToast } from "@/components/MicroBadgeToast";
 import { GameProvider, useGame } from "@/context/GameContext";
 import { M0Home } from "@/components/screens/M0Home";
 import { M3RoundIntro } from "@/components/screens/M3RoundIntro";
@@ -12,6 +13,7 @@ import { M4Question } from "@/components/screens/M4Question";
 import { M5QuestionResult } from "@/components/screens/M5QuestionResult";
 import { M6RoundResult } from "@/components/screens/M6RoundResult";
 import { M7Summary } from "@/components/screens/M7Summary";
+import { applyPerformanceModeToDocument } from "@/lib/performanceAndHardware";
 import type { RoundNumber } from "@/types/game";
 
 function ScreenRouter() {
@@ -22,10 +24,16 @@ function ScreenRouter() {
     showBoonSelect,
     boonOffer,
     selectBoon,
+    pendingBadge,
+    clearPendingBadge,
   } = useGame();
 
   const prevRound = useRef<RoundNumber | null>(null);
   const [transitionAct, setTransitionAct] = useState<RoundNumber | null>(null);
+
+  useEffect(() => {
+    applyPerformanceModeToDocument();
+  }, []);
 
   useEffect(() => {
     if (screen !== "M3") return;
@@ -87,6 +95,7 @@ function ScreenRouter() {
         offer={boonOffer}
         onSelect={selectBoon}
       />
+      <MicroBadgeToast badgeId={pendingBadge} onDone={clearPendingBadge} />
     </>
   );
 }

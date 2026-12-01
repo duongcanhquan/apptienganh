@@ -28,7 +28,9 @@ import { PowerUpBar } from "@/components/PowerUpBar";
 import { StudioCameraHud } from "@/components/StudioCameraHud";
 import { useGame } from "@/context/GameContext";
 import { MicRecorder } from "@/lib/micRecorder";
+import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
+import { sentenceMatchScore } from "@/lib/speechMatcher";
 
 type Step = 1 | 2 | 3;
 
@@ -37,6 +39,16 @@ type EvaluatePayload = {
   weakWords: string[];
   correctedSentence: string;
   lyonFeedback: string;
+  userSaid?: string;
+  grammarFixed?: string;
+  nativeProVersion?: string;
+  nativeWhy?: string;
+  expressionLadder?: {
+    userSaid: string;
+    grammarFixed: string;
+    nativeProVersion: string;
+    nativeWhy?: string;
+  };
 };
 
 type Props = {
@@ -105,6 +117,7 @@ export function T3TalkRetry({
   const chunksRef = useRef<Blob[]>([]);
   const finishingRef = useRef(false);
   const audioRecRef = useRef(new MicRecorder());
+  const listenStartedAtRef = useRef<number | null>(null);
 
   const ask = question.situation || question.sampleAnswer || "";
   const hints =
@@ -128,7 +141,7 @@ export function T3TalkRetry({
           video: { facingMode: "user" },
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stopMediaStream(stream);
           return;
         }
         streamRef.current = stream;
@@ -150,8 +163,12 @@ export function T3TalkRetry({
     return () => {
       cancelled = true;
       stopSpeaking();
-      recorderRef.current?.stop();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      try {
+        recorderRef.current?.stop();
+      } catch {
+        /* ignore */
+      }
+      stopMediaStream(streamRef.current);
       streamRef.current = null;
       if (videoUrl) URL.revokeObjectURL(videoUrl);
     };
@@ -206,9 +223,50 @@ export function T3TalkRetry({
 
   const runEvaluation = useCallback(
     async (transcript: string, clipUrl: string | null) => {
-      setBusy(true);
-      setStatus("Lyon đang chấm câu trả lời…");
-      onLyonMessage?.("idle", "Let me check your answer…");
+      // Optimistic local score @ 0ms — Lyon reacts instantly
+      const localRatio = Math.max(
+        sentenceMatchScore(sample || ask, transcript),
+        hints.some((h) =>
+          transcript.toLowerCase().includes(h.toLowerCase()),
+        )
+          ? 0.55
+          : 0,
+      );
+      const words = transcript.trim().split(/\s+/).filter(Boolean).length;
+      let localStep1 = Math.round(localRatio * 18);
+      if (words >= 6) localStep1 = Math.min(25, localStep1 + 4);
+      if (hints.some((h) => transcript.toLowerCase().includes(h.toLowerCase()))) {
+        localStep1 = Math.min(25, localStep1 + 3);
+      }
+      const optimistic: EvaluatePayload = {
+        step1Score: localStep1,
+        weakWords: [],
+        correctedSentence: sample || transcript,
+        lyonFeedback:
+          localStep1 >= 15
+            ? "Solid answer! Let’s polish the expression ladder."
+            : "Good effort — here is a clearer version.",
+        userSaid: transcript,
+        grammarFixed: sample || transcript,
+        nativeProVersion: sample || transcript,
+        nativeWhy: "Đang tải phiên bản bản xứ…",
+        expressionLadder: {
+          userSaid: transcript,
+          grammarFixed: sample || transcript,
+          nativeProVersion: sample || transcript,
+          nativeWhy: "Đang tải phiên bản bản xứ…",
+        },
+      };
+      setEvaluation(optimistic);
+      setUserTranscript(transcript);
+      setStep(2);
+      setBusy(false);
+      setStatus("Lyon đang nâng cấp Expression Ladder…");
+      onLyonMessage?.(
+        localStep1 >= 15 ? "happy" : "encourage",
+        optimistic.lyonFeedback,
+      );
+      void clipUrl;
 
       try {
         const res = await fetch("/api/evaluate-r4", {
@@ -223,39 +281,36 @@ export function T3TalkRetry({
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = (await res.json()) as EvaluatePayload;
-        setEvaluation(data);
-        setUserTranscript(transcript);
-        setStep(2);
+        const ladder = data.expressionLadder ?? {
+          userSaid: data.userSaid || transcript,
+          grammarFixed: data.grammarFixed || data.correctedSentence,
+          nativeProVersion: data.nativeProVersion || data.correctedSentence,
+          nativeWhy: data.nativeWhy,
+        };
+        const merged: EvaluatePayload = {
+          ...data,
+          expressionLadder: ladder,
+          correctedSentence:
+            data.grammarFixed || data.correctedSentence || sample,
+        };
+        setEvaluation(merged);
         setStatus(null);
         onLyonMessage?.("encourage", data.lyonFeedback);
 
-        // Read weak words then corrected sentence
         stopSpeaking();
-        for (const w of data.weakWords.slice(0, 2)) {
+        for (const w of (data.weakWords ?? []).slice(0, 2)) {
           await playText(w, { rate: 0.85 }).catch(() => undefined);
         }
-        await playText(data.correctedSentence, { rate: 0.95 }).catch(
+        await playText(merged.correctedSentence, { rate: 0.95 }).catch(
           () => undefined,
         );
-        void clipUrl;
       } catch (err) {
         console.error(err);
         setStatus("Không gọi được AI — dùng câu mẫu để luyện tiếp.");
-        const fallback: EvaluatePayload = {
-          step1Score: 10,
-          weakWords: [],
-          correctedSentence: sample || transcript,
-          lyonFeedback: "Let’s practice this model sentence.",
-        };
-        setEvaluation(fallback);
-        setUserTranscript(transcript);
-        setStep(2);
-        onLyonMessage?.("encourage", fallback.lyonFeedback);
-        await playText(fallback.correctedSentence, { rate: 0.95 }).catch(
-          () => undefined,
+        onLyonMessage?.(
+          "encourage",
+          "Let’s practice this model sentence.",
         );
-      } finally {
-        setBusy(false);
       }
     },
     [ask, hints, onLyonMessage, sample],
@@ -265,6 +320,22 @@ export function T3TalkRetry({
     (step3Score: number, heard: string, feedback: string) => {
       if (finishingRef.current || !evaluation) return;
       finishingRef.current = true;
+      const duration =
+        listenStartedAtRef.current != null
+          ? Date.now() - listenStartedAtRef.current
+          : undefined;
+      listenStartedAtRef.current = null;
+      const ladder =
+        evaluation.expressionLadder ??
+        (evaluation.grammarFixed
+          ? {
+              userSaid: evaluation.userSaid || userTranscript,
+              grammarFixed: evaluation.grammarFixed,
+              nativeProVersion:
+                evaluation.nativeProVersion || evaluation.correctedSentence,
+              nativeWhy: evaluation.nativeWhy,
+            }
+          : undefined);
       const outcome = finalizeRound4({
         step1Score: evaluation.step1Score,
         step3Score,
@@ -274,6 +345,8 @@ export function T3TalkRetry({
         correctedSentence: evaluation.correctedSentence,
         userTranscript,
         videoUrl,
+        expressionLadder: ladder,
+        answerDurationMs: duration,
       });
       onComplete(outcome);
     },
@@ -291,26 +364,27 @@ export function T3TalkRetry({
           hints,
         ),
       );
-      const audioClip = await audioRecRef.current.stop();
-      if (audioClip) {
+      // Background audio enrich — do not block Expression Ladder
+      void (async () => {
+        const audioClip = await audioRecRef.current.stop();
+        if (!audioClip) return;
         const audio = await evaluateAudioClip({
           audioBase64: audioClip.base64,
           mimeType: audioClip.mimeType,
           expectedText: sample || ask,
           act: 4,
         });
-        if (audio) {
-          pushIntonation(audio.intonationScore);
-          if (audio.criticalError) {
-            setHoldIt({
-              errors: audio.pronunciationErrors,
-              feedbackVi: audio.feedbackVi,
-              highlight: audio.improvedSentence,
-            });
-            adjustPartnerTrust(-8);
-          }
+        if (!audio) return;
+        pushIntonation(audio.intonationScore);
+        if (audio.criticalError) {
+          setHoldIt({
+            errors: audio.pronunciationErrors,
+            feedbackVi: audio.feedbackVi,
+            highlight: audio.improvedSentence,
+          });
+          adjustPartnerTrust(-8);
         }
-      }
+      })();
       await runEvaluation(transcript, clip);
     },
     [
@@ -393,6 +467,7 @@ export function T3TalkRetry({
     }
     stopSpeaking();
     setHoldIt(null);
+    listenStartedAtRef.current = Date.now();
     if (step === 1) startRecording();
     if (step === 1 || step === 3) void audioRecRef.current.start();
     onLyonMessage?.("listening", "I’m listening…");
@@ -572,30 +647,41 @@ export function T3TalkRetry({
         </>
       ) : null}
 
-      {/* STEP 2 */}
+      {/* STEP 2 — Expression Ladder (3 tiers) */}
       {step === 2 && evaluation ? (
-        <div className="flex w-full max-w-3xl flex-col gap-4 text-left">
+        <div className="flex w-full max-w-3xl flex-col gap-3 text-left">
+          <p className="text-center text-xs font-bold uppercase tracking-wider text-white/80">
+            Expression Ladder · {evaluation.step1Score}/25
+          </p>
           <div className="rounded-3xl bg-white px-5 py-4 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-              Câu bạn vừa nói · Điểm bước 1: {evaluation.step1Score}/25
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
+              1 · Bạn nói (userSaid)
             </p>
             <HighlightedTranscript
-              text={userTranscript}
+              text={
+                (evaluation.userSaid || userTranscript).replace(/【|】/g, "")
+              }
               weakWords={evaluation.weakWords}
-              className="mt-2 text-xl font-semibold text-ink"
+              className="mt-2 text-lg font-semibold text-ink md:text-xl"
             />
           </div>
           <div className="rounded-3xl bg-brand-soft px-5 py-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-              Câu chỉnh sửa
+              2 · Ngữ pháp đúng (grammarFixed)
             </p>
-            <p className="mt-2 text-xl font-bold text-brand">
-              {evaluation.correctedSentence}
+            <p className="mt-2 text-lg font-bold text-brand md:text-xl">
+              {evaluation.grammarFixed || evaluation.correctedSentence}
             </p>
-            {evaluation.weakWords.length > 0 ? (
-              <p className="mt-2 text-sm text-accent">
-                Từ cần chú ý: {evaluation.weakWords.join(", ")}
-              </p>
+          </div>
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+              3 · Bản xứ / chuyên nghiệp (nativePro)
+            </p>
+            <p className="mt-2 text-lg font-bold text-ink md:text-xl">
+              {evaluation.nativeProVersion || evaluation.correctedSentence}
+            </p>
+            {evaluation.nativeWhy ? (
+              <p className="mt-2 text-sm text-ink/60">{evaluation.nativeWhy}</p>
             ) : null}
           </div>
           <div className="flex flex-wrap justify-center gap-3">
@@ -608,9 +694,10 @@ export function T3TalkRetry({
                   for (const w of evaluation.weakWords) {
                     await playText(w, { rate: 0.85 }).catch(() => undefined);
                   }
-                  await playText(evaluation.correctedSentence, {
-                    rate: 0.95,
-                  }).catch(() => undefined);
+                  await playText(
+                    evaluation.grammarFixed || evaluation.correctedSentence,
+                    { rate: 0.95 },
+                  ).catch(() => undefined);
                 })();
               }}
             >

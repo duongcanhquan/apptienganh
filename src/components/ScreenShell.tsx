@@ -25,7 +25,7 @@ export function Panel({
 }) {
   return (
     <div
-      className={`rounded-3xl border border-white/70 bg-white/95 p-4 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-7 ${className}`}
+      className={`sq-panel rounded-3xl border border-white/70 bg-white/95 p-4 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-7 ${className}`}
     >
       {children}
     </div>

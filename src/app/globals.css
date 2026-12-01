@@ -45,6 +45,22 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-body), "Be Vietnam Pro", system-ui, sans-serif;
+  /* Windows 125%/150% scaling — keep UI readable without clipping mic */
+  font-size: clamp(14px, 1.05vw + 10px, 17px);
+}
+
+/* Auto Performance Mode (low cores / reduced-motion) */
+html.sq-perf-low .backdrop-blur-md,
+html.sq-perf-low .backdrop-blur,
+html.sq-perf-low .blur-2xl,
+html.sq-perf-low .blur-xl {
+  backdrop-filter: none !important;
+  filter: none !important;
+}
+
+html.sq-perf-low .animate-sq-spin-slow,
+html.sq-perf-low .badge-foil {
+  animation: none !important;
 }
 
 * {

@@ -4,16 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FlipTipCard } from "@/components/FlipTipCard";
 import { HeardBanner } from "@/components/HeardBanner";
 import { HoldItOverlay } from "@/components/HoldItOverlay";
+import { LivePromptHighlight } from "@/components/LivePromptHighlight";
 import { ManualGradeBar } from "@/components/ManualGradeBar";
 import { MicButton } from "@/components/MicButton";
 import { PitchWaveVisualizer } from "@/components/PitchWaveVisualizer";
 import { PowerUpBar } from "@/components/PowerUpBar";
 import { SyllableBubbles } from "@/components/SyllableBubbles";
+import { ThoughtChunkPractice } from "@/components/ThoughtChunkPractice";
 import { Button } from "@/components/ui/Button";
 import { GameCard } from "@/components/ui/GameCard";
 import { useGame } from "@/context/GameContext";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { MicRecorder } from "@/lib/micRecorder";
+import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
 import {
   manualFail,
@@ -23,6 +26,7 @@ import {
 } from "@/lib/roundScoring";
 import { extractWrongWords } from "@/lib/sessionEngine";
 import { playRetry } from "@/lib/sfx";
+import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
 
@@ -49,6 +53,7 @@ export function T1ListenRepeat({
     useSwap,
     boons,
     pushIntonation,
+    enrichLastResult,
   } = useGame();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -64,6 +69,7 @@ export function T1ListenRepeat({
   const finishingRef = useRef(false);
   const slowRef = useRef(false);
   const micRecRef = useRef(new MicRecorder());
+  const listenStartedAtRef = useRef<number | null>(null);
   const pendingOutcomeRef = useRef<{
     outcome: ScoreOutcome;
     next: "complete" | "retry";
@@ -109,16 +115,67 @@ export function T1ListenRepeat({
     [isRound2, onAttemptChange, onComplete, speakTarget],
   );
 
+  /** V4 Optimistic Hybrid: local score @ 0ms, Gemini enriches in background. */
   const runAudioGate = useCallback(
     async (outcome: ScoreOutcome, next: "complete" | "retry") => {
+      const duration =
+        listenStartedAtRef.current != null
+          ? Date.now() - listenStartedAtRef.current
+          : undefined;
+      listenStartedAtRef.current = null;
+      const withDuration: ScoreOutcome = {
+        ...outcome,
+        answerDurationMs: duration,
+      };
+
       if (!isRound2) {
-        void finish(outcome, next);
+        void finish(withDuration, next);
         return;
       }
+
+      const clipPromise = micRecRef.current.stop();
+      // Optimistic: never block Lyon / M5 on Gemini
+      if (next === "complete") {
+        void finish(
+          { ...withDuration, audioEnriching: true },
+          "complete",
+        );
+        void (async () => {
+          const clip = await clipPromise;
+          if (!clip) {
+            enrichLastResult({ audioEnriching: false });
+            return;
+          }
+          const audio = await evaluateAudioClip({
+            audioBase64: clip.base64,
+            mimeType: clip.mimeType,
+            expectedText: speakTarget,
+            act: 2,
+            word,
+          });
+          if (!audio) {
+            enrichLastResult({ audioEnriching: false });
+            return;
+          }
+          pushIntonation(audio.intonationScore);
+          enrichLastResult({
+            audioEnriching: false,
+            heardText: audio.actualHeard || withDuration.heardText,
+            feedback: audio.feedbackVi || withDuration.feedback,
+            weakWords: audio.pronunciationErrors.slice(0, 3),
+            pronunciationErrors: audio.pronunciationErrors,
+            intonationScore: audio.intonationScore,
+            fluencyWpm: audio.fluencyWpm,
+          });
+        })();
+        return;
+      }
+
+      // Retry path: still allow Hold-It if critical phoneme error
       setBusy(true);
-      const clip = await micRecRef.current.stop();
+      const clip = await clipPromise;
       if (!clip) {
-        void finish(outcome, next);
+        void finish(withDuration, next);
         return;
       }
       const audio = await evaluateAudioClip({
@@ -131,7 +188,7 @@ export function T1ListenRepeat({
       if (audio) {
         pushIntonation(audio.intonationScore);
         if (audio.criticalError && attempt === 1) {
-          pendingOutcomeRef.current = { outcome, next: "retry" };
+          pendingOutcomeRef.current = { outcome: withDuration, next: "retry" };
           setHoldIt({
             errors: audio.pronunciationErrors,
             feedbackVi: audio.feedbackVi,
@@ -143,19 +200,20 @@ export function T1ListenRepeat({
           return;
         }
         const merged: ScoreOutcome = {
-          ...outcome,
-          heardText: audio.actualHeard || outcome.heardText,
-          feedback: audio.feedbackVi || outcome.feedback,
+          ...withDuration,
+          heardText: audio.actualHeard || withDuration.heardText,
+          feedback: audio.feedbackVi || withDuration.feedback,
           weakWords: audio.pronunciationErrors.slice(0, 3),
           detail: `Ngữ điệu ${audio.intonationScore}/100 · ~${audio.fluencyWpm} wpm`,
         };
         void finish(merged, next);
         return;
       }
-      void finish(outcome, next);
+      void finish(withDuration, next);
     },
     [
       attempt,
+      enrichLastResult,
       finish,
       isRound2,
       onAttemptChange,
@@ -266,7 +324,7 @@ export function T1ListenRepeat({
 
   useEffect(() => {
     if (!mirror) {
-      stream?.getTracks().forEach((t) => t.stop());
+      stopMediaStream(stream);
       setStream(null);
       return;
     }
@@ -278,7 +336,7 @@ export function T1ListenRepeat({
           audio: false,
         });
         if (cancelled) {
-          s.getTracks().forEach((t) => t.stop());
+          stopMediaStream(s);
           return;
         }
         setStream(s);
@@ -296,7 +354,7 @@ export function T1ListenRepeat({
   }, [mirror]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    return () => stream?.getTracks().forEach((t) => t.stop());
+    return () => stopMediaStream(stream);
   }, [stream]);
 
   const toggleMic = () => {
@@ -307,6 +365,7 @@ export function T1ListenRepeat({
     }
     stopSpeaking();
     setHoldIt(null);
+    listenStartedAtRef.current = Date.now();
     if (isRound2) void micRecRef.current.start();
     speech.start();
   };
@@ -390,16 +449,35 @@ export function T1ListenRepeat({
         {question.longSentence ? (
           <div className="mt-3 rounded-2xl bg-brand-soft/80 px-4 py-3 text-left">
             <p className="font-display text-[11px] font-bold uppercase tracking-wider text-brand">
-              Câu dài · Long shadowing
+              Câu dài · Long shadowing · Live highlight
             </p>
-            <p className="mt-1 text-sm font-medium leading-relaxed text-ink md:text-base">
-              {question.longSentence}
-            </p>
+            {longMode ? (
+              <ThoughtChunkPractice
+                sentence={question.longSentence}
+                heard={speech.heardText}
+                enabled={shouldOfferChunkPractice(
+                  question.longSentence,
+                  longMode,
+                )}
+              />
+            ) : (
+              <LivePromptHighlight
+                text={question.longSentence}
+                heard={speech.heardText}
+                className="mt-1 text-sm font-medium md:text-base"
+              />
+            )}
             {question.longSentenceVi ? (
               <p className="mt-1 text-xs text-ink/50">{question.longSentenceVi}</p>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <LivePromptHighlight
+            text={word}
+            heard={speech.heardText}
+            className="mt-3 font-display text-2xl font-black md:text-3xl"
+          />
+        )}
       </GameCard>
 
       {showTip ? (

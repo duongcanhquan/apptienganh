@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell, Panel } from "@/components/ScreenShell";
 import { TopBar } from "@/components/TopBar";
@@ -10,6 +10,7 @@ import { T2FillWord } from "@/components/templates/T2FillWord";
 import { T3TalkRetry } from "@/components/templates/T3TalkRetry";
 import { useGame } from "@/context/GameContext";
 import { useMicLevel } from "@/hooks/useMicLevel";
+import { preloadNextInQueue } from "@/lib/performanceAndHardware";
 import type { ScoreOutcome } from "@/lib/roundScoring";
 
 export function M4Question() {
@@ -18,6 +19,7 @@ export function M4Question() {
     questionIndex,
     currentScore,
     currentQuestion,
+    roundQuestions,
     attempt,
     setAttempt,
     setLyon,
@@ -35,6 +37,10 @@ export function M4Question() {
 
   const listening = lyonMood === "listening";
   const audioLevel = useMicLevel(listening);
+
+  useEffect(() => {
+    preloadNextInQueue(roundQuestions, questionIndex);
+  }, [roundQuestions, questionIndex]);
 
   const handleComplete = useCallback(
     (outcome: ScoreOutcome) => {
@@ -56,6 +62,12 @@ export function M4Question() {
         correctedSentence: outcome.correctedSentence,
         userTranscript: outcome.userTranscript,
         videoUrl: outcome.videoUrl,
+        answerDurationMs: outcome.answerDurationMs,
+        audioEnriching: outcome.audioEnriching,
+        pronunciationErrors: outcome.pronunciationErrors,
+        intonationScore: outcome.intonationScore,
+        fluencyWpm: outcome.fluencyWpm,
+        expressionLadder: outcome.expressionLadder,
       });
     },
     [attempt, setLyon, submitQuestionResult],

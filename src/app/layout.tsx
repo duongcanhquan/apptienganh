@@ -23,7 +23,11 @@ const notoSans = Noto_Sans({
 export const metadata: Metadata = {
   title: "Speak Quest | Cao đẳng Việt Mỹ Hà Nội",
   description:
-    "Mini game luyện nói tiếng Anh tương tác qua micro và camera — Speak Quest",
+    "Mini game luyện nói tiếng Anh tương tác qua micro và camera — Speak Quest · Thành viên Tập đoàn Giáo dục EQuest",
+  icons: {
+    icon: [{ url: "/brand/equest.png", type: "image/png" }],
+    apple: [{ url: "/brand/vietmy-blue.png", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,3 +1,5 @@
+import type { MicroBadgeId } from "@/lib/microBadges";
+
 export type ScreenId = "M0" | "M3" | "M4" | "M5" | "M6" | "M7";
 
 export type RoundNumber = 1 | 2 | 3 | 4;
@@ -96,6 +98,13 @@ export interface PowerUpState {
   swap: boolean;
 }
 
+export interface ExpressionLadder {
+  userSaid: string;
+  grammarFixed: string;
+  nativeProVersion: string;
+  nativeWhy?: string;
+}
+
 export interface QuestionResult {
   questionId: string;
   score: number;
@@ -114,6 +123,14 @@ export interface QuestionResult {
   baseScore?: number;
   comboBonus?: number;
   comboCount?: number;
+  /** Ms from mic start → final (for Lightning badge) */
+  answerDurationMs?: number;
+  /** Optimistic scoring — Gemini still enriching */
+  audioEnriching?: boolean;
+  pronunciationErrors?: string[];
+  intonationScore?: number;
+  fluencyWpm?: number;
+  expressionLadder?: ExpressionLadder;
 }
 
 export interface RoundResult {
@@ -183,6 +200,12 @@ export interface GameState {
   /** Avg intonation samples from multimodal audio */
   intonationSamples: number[];
   verificationId: string;
+  /** 4-digit classroom seed for identical draws */
+  classroomSeed: string;
+  /** Last unlocked micro-badge toast */
+  pendingBadge: MicroBadgeId | null;
+  /** Earned badge ids this session */
+  earnedBadges: MicroBadgeId[];
 }
 
 export const TOPIC_OPTIONS: { id: TopicFilter; label: string }[] = [

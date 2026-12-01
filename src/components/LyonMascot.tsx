@@ -19,10 +19,11 @@ type Props = {
   fever?: boolean;
 };
 
-const SIZE_PX: Record<Size, number> = {
-  sm: 104,
-  md: 140,
-  lg: 196,
+/** Clamp-friendly CSS sizes — safe under Windows 125%/150% scaling. */
+const SIZE_CSS: Record<Size, string> = {
+  sm: "clamp(4.5rem, 12vmin, 6.5rem)",
+  md: "clamp(5.5rem, 16vmin, 8.75rem)",
+  lg: "clamp(7rem, 22vmin, 12.25rem)",
 };
 
 const AURA: Record<LyonState, string> = {
@@ -84,7 +85,7 @@ export function LyonMascot({
   audioLevel = 0,
   fever = false,
 }: Props) {
-  const px = SIZE_PX[size];
+  const sizeCss = SIZE_CSS[size];
   const remote = mascotUrl(state);
   const [useImage, setUseImage] = useState(false);
   const isFever = fever || state === "fever";
@@ -96,7 +97,7 @@ export function LyonMascot({
   }, [remote, state]);
 
   return (
-    <div className={`flex flex-col items-center gap-3 ${className}`}>
+    <div className={`flex shrink-0 flex-col items-center gap-2 md:gap-3 ${className}`}>
       <AnimatePresence mode="wait">
         {message ? (
           <motion.div
@@ -105,7 +106,8 @@ export function LyonMascot({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.92 }}
             transition={{ type: "spring", stiffness: 420, damping: 22 }}
-            className="relative max-w-[min(90vw,28rem)] rounded-[1.6rem] border border-white/80 bg-white px-5 py-3 text-center text-base font-medium text-ink shadow-xl shadow-blue-900/10 md:text-lg"
+            className="relative max-w-[min(90vw,28rem)] rounded-[1.6rem] border border-white/80 bg-white px-4 py-2.5 text-center font-medium text-ink shadow-xl shadow-blue-900/10"
+            style={{ fontSize: "clamp(0.85rem, 2.4vmin, 1.125rem)" }}
           >
             <span className="font-body">{message}</span>
             <span className="absolute -bottom-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-b border-r border-white/80 bg-white" />
@@ -113,7 +115,13 @@ export function LyonMascot({
         ) : null}
       </AnimatePresence>
 
-      <div className="relative" style={{ width: px + 36, height: px + 36 }}>
+      <div
+        className="relative"
+        style={{
+          width: `calc(${sizeCss} + clamp(1rem, 3vmin, 2.25rem))`,
+          height: `calc(${sizeCss} + clamp(1rem, 3vmin, 2.25rem))`,
+        }}
+      >
         <motion.div
           className={`absolute inset-0 rounded-full bg-gradient-to-b blur-xl ${AURA[state]}`}
           animate={{ opacity: [0.5, 0.9, 0.5], scale: pulse }}
@@ -124,7 +132,7 @@ export function LyonMascot({
 
         <div
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ width: px, height: px }}
+          style={{ width: sizeCss, height: sizeCss }}
         >
           {useImage && remote ? (
             // Soft photo underlay (optional CDN art)

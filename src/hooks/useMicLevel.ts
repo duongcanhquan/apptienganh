@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  getSharedAudioContext,
+  resumeSharedAudioContext,
+  stopMediaStream,
+} from "@/lib/performanceAndHardware";
 
-/** Live mic energy 0–100 while `active` is true. */
+/** Live mic energy 0–100 while `active` is true. Reuses shared AudioContext. */
 export function useMicLevel(active: boolean) {
   const [level, setLevel] = useState(0);
   const streamRef = useRef<MediaStream | null>(null);
@@ -10,14 +15,14 @@ export function useMicLevel(active: boolean) {
   useEffect(() => {
     if (!active) {
       setLevel(0);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      stopMediaStream(streamRef.current);
       streamRef.current = null;
       return;
     }
 
     let raf = 0;
-    let audioCtx: AudioContext | null = null;
     let cancelled = false;
+    let source: MediaStreamAudioSourceNode | null = null;
 
     async function start() {
       try {
@@ -26,12 +31,16 @@ export function useMicLevel(active: boolean) {
           video: false,
         });
         if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
+          stopMediaStream(stream);
           return;
         }
         streamRef.current = stream;
-        audioCtx = new AudioContext();
-        const source = audioCtx.createMediaStreamSource(stream);
+        const audioCtx = await resumeSharedAudioContext();
+        if (!audioCtx || cancelled) {
+          stopMediaStream(stream);
+          return;
+        }
+        source = audioCtx.createMediaStreamSource(stream);
         const analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
         source.connect(analyser);
@@ -54,9 +63,15 @@ export function useMicLevel(active: boolean) {
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      try {
+        source?.disconnect();
+      } catch {
+        /* ignore */
+      }
+      stopMediaStream(streamRef.current);
       streamRef.current = null;
-      void audioCtx?.close();
+      // Keep shared AudioContext alive for reuse
+      void getSharedAudioContext();
     };
   }, [active]);
 

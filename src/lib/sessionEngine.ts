@@ -1,5 +1,10 @@
 import bankData from "@/data/speak-quest-full-bank-v3.json";
 import { emptyBoons, type ActiveBoons, type BoonId } from "@/lib/boons";
+import {
+  classroomActSeed,
+  normalizeClassroomSeed,
+  seededShuffle,
+} from "@/lib/seededRandom";
 import type {
   ActNumber,
   BankQuestion,
@@ -13,7 +18,7 @@ import type {
 } from "@/types/game";
 import { ACT_META } from "@/types/game";
 
-const STORAGE_KEY = "speak-quest-v31-session";
+const STORAGE_KEY = "speak-quest-v40-session";
 export const DRAW_PER_ACT = 4;
 
 export type PersistedSession = {
@@ -34,6 +39,7 @@ export type PersistedSession = {
   partnerTrust: number;
   intonationSamples: number[];
   verificationId: string;
+  classroomSeed: string;
 };
 
 export type { BoonId, ActiveBoons };
@@ -44,7 +50,10 @@ export function emptySkillScores(): SkillScores {
 
 export function createFreshSession(
   overrides?: Partial<
-    Pick<PersistedSession, "topic" | "level" | "mode" | "verificationId">
+    Pick<
+      PersistedSession,
+      "topic" | "level" | "mode" | "verificationId" | "classroomSeed"
+    >
   >,
 ): PersistedSession {
   return {
@@ -65,6 +74,7 @@ export function createFreshSession(
     partnerTrust: 55,
     intonationSamples: [],
     verificationId: overrides?.verificationId ?? "",
+    classroomSeed: normalizeClassroomSeed(overrides?.classroomSeed ?? ""),
   };
 }
 
@@ -105,7 +115,10 @@ export function skillForAct(act: ActNumber): SkillAxis {
   return ACT_META[act].skill;
 }
 
-function fisherYatesShuffle<T>(items: T[]): T[] {
+function fisherYatesShuffle<T>(items: T[], seed?: number): T[] {
+  if (seed != null && Number.isFinite(seed)) {
+    return seededShuffle(items, seed >>> 0);
+  }
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -178,11 +191,25 @@ export function pickQuestions(params: {
   usedIds: string[];
   adaptiveLevel: LevelId;
   count?: number;
+  /** 4-digit classroom seed — same code → same draw on every PC */
+  classroomSeed?: string;
 }): { questions: BankQuestion[]; adaptiveLevel: LevelId } {
   const count = params.count ?? DRAW_PER_ACT;
   let adaptiveLevel = params.adaptiveLevel;
+  const seedCode = normalizeClassroomSeed(params.classroomSeed ?? "");
+  const actSeed = seedCode
+    ? classroomActSeed(
+        seedCode,
+        params.act,
+        params.topic,
+        params.level,
+        params.mode,
+      )
+    : undefined;
 
-  const pickFrom = (level: LevelFilter, softTopic: boolean) => {
+  const pickFrom = (level: LevelFilter, softTopic: boolean, salt = 0) => {
+    const poolSeed =
+      actSeed != null ? (actSeed + salt * 9973) >>> 0 : undefined;
     const pool = fisherYatesShuffle(
       filterCandidates({
         ...params,
@@ -190,6 +217,7 @@ export function pickQuestions(params: {
         adaptiveLevel,
         topic: softTopic ? "all" : params.topic,
       }),
+      poolSeed,
     );
 
     if (params.mode === "long-shadowing") {
@@ -218,13 +246,14 @@ export function pickQuestions(params: {
 
   const selected: BankQuestion[] = [];
   const tryPools: Array<() => BankQuestion[]> = [
-    () => pickFrom(params.level, false),
-    () => pickFrom(params.level, true),
+    () => pickFrom(params.level, false, 0),
+    () => pickFrom(params.level, true, 1),
     () =>
       fisherYatesShuffle(
         allBankQuestions().filter(
           (q) => q.act === params.act && !params.usedIds.includes(q.id),
         ),
+        actSeed != null ? (actSeed + 7777) >>> 0 : undefined,
       ),
   ];
 

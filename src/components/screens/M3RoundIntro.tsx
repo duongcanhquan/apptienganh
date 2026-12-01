@@ -1,5 +1,6 @@
 "use client";
 
+import { VietMyLogo } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell, Panel } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
@@ -23,10 +24,13 @@ export function M3RoundIntro() {
 
   return (
     <ScreenShell>
-      <div className="mb-2 flex items-center justify-between">
-        <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-brand">
-          Chương {currentRound}/4
-        </p>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <VietMyLogo size="xs" className="!h-8 shadow-sm" />
+          <p className="font-display text-xs font-bold uppercase tracking-[0.18em] text-brand">
+            Chương {currentRound}/4
+          </p>
+        </div>
         <button
           type="button"
           onClick={requestHome}
