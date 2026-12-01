@@ -71,7 +71,7 @@ function buildHtml(body: SendReportRequest): string {
         <tr>
           <td style="background:linear-gradient(135deg,#1E4FA3,#3b82f6);padding:28px 32px;color:#fff;">
             <div style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.85;">Cao đẳng Việt Mỹ Hà Nội</div>
-            <div style="font-size:28px;font-weight:800;margin-top:6px;">Speak Quest V3.1</div>
+            <div style="font-size:28px;font-weight:800;margin-top:6px;">Speak Quest V4.0</div>
             <div style="margin-top:8px;opacity:0.9;">Phiếu đánh giá năng lực giao tiếp tiếng Anh</div>
           </td>
         </tr>

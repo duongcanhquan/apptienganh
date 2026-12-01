@@ -93,7 +93,7 @@ const initialState: InternalState = {
   micReady: false,
   cameraReady: false,
   lyonMood: "idle",
-  lyonSpeech: "Chào bạn! Mình là Lyon — sẵn sàng Speak Quest V3.1 chưa?",
+  lyonSpeech: "Chào bạn! Mình là Lyon — sẵn sàng Speak Quest V4.0 chưa?",
   aiReport: null,
   aiReportLoading: false,
   boons: emptyBoons(),
