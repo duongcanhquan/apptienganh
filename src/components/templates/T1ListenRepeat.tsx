@@ -9,6 +9,7 @@ import { LyonMascot, type LyonState } from "@/components/LyonMascot";
 import { PitchWaveVisualizer } from "@/components/PitchWaveVisualizer";
 import { PlayBottomDock } from "@/components/PlayBottomDock";
 import { PowerUpBar } from "@/components/PowerUpBar";
+import { SampleListenBar } from "@/components/SampleListenBar";
 import { SyllableBubbles } from "@/components/SyllableBubbles";
 import { ThoughtChunkPractice } from "@/components/ThoughtChunkPractice";
 import { GameCard } from "@/components/ui/GameCard";
@@ -519,6 +520,26 @@ export function T1ListenRepeat({
                 </p>
               ) : null}
 
+              <SampleListenBar
+                className="mt-2"
+                disabled={busy}
+                onListenWord={() =>
+                  void playWordModel(
+                    slowRef.current ? 0.65 : isRound2 ? 0.75 : 1,
+                  )
+                }
+                onListenSentence={
+                  hasSentence
+                    ? () =>
+                        void playSentenceModel(
+                          slowRef.current ? 0.65 : isRound2 ? 0.75 : 0.95,
+                        )
+                    : undefined
+                }
+                wordLabel="Nghe từ"
+                sentenceLabel="Nghe câu"
+              />
+
               <SyllableBubbles
                 parts={parts}
                 stressIndex={stressIdx}
@@ -531,7 +552,7 @@ export function T1ListenRepeat({
                 <div className="mt-1 max-h-[28vh] overflow-hidden rounded-xl bg-[#E8F1FF] px-2 py-1.5 text-left md:px-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
-                      Câu mẫu · Thought groups
+                      Câu mẫu
                     </p>
                     <div className="flex gap-1">
                       <button
@@ -543,7 +564,7 @@ export function T1ListenRepeat({
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
-                        Luyện từ
+                        Từ
                       </button>
                       <button
                         type="button"
@@ -554,7 +575,7 @@ export function T1ListenRepeat({
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
-                        Luyện câu
+                        Câu
                       </button>
                     </div>
                   </div>
@@ -628,20 +649,6 @@ export function T1ListenRepeat({
       </div>
 
       <PlayBottomDock
-        onListen={() =>
-          void playWordModel(slowRef.current ? 0.65 : isRound2 ? 0.75 : 1)
-        }
-        listenLabel="Nghe từ"
-        onListenSentence={
-          hasSentence
-            ? () =>
-                void playSentenceModel(
-                  slowRef.current ? 0.65 : isRound2 ? 0.75 : 0.95,
-                )
-            : undefined
-        }
-        listenSentenceLabel="Nghe câu mẫu"
-        listenDisabled={busy}
         listening={speech.listening}
         micDisabled={busy}
         onMic={toggleMic}

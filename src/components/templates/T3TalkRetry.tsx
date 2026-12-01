@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Volume2 } from "lucide-react";
 import { HeardBanner } from "@/components/HeardBanner";
 import { HighlightedTranscript } from "@/components/HighlightedTranscript";
 import { LyonMascot, type LyonState } from "@/components/LyonMascot";
@@ -637,6 +637,23 @@ export function T3TalkRetry({
                       {question.situationVi}
                     </p>
                   ) : null}
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        void playText(sampleTarget, {
+                          rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
+                        }).catch(() =>
+                          setStatus("Không phát được — thử lại."),
+                        );
+                      }}
+                      className="btn-3d inline-flex min-h-8 items-center gap-1.5 rounded-lg border-white/30 bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm backdrop-blur-sm disabled:opacity-45"
+                    >
+                      <Volume2 className="h-3.5 w-3.5" />
+                      Nghe mẫu
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -804,12 +821,6 @@ export function T3TalkRetry({
       </div>
 
       <PlayBottomDock
-        onListen={() => {
-          void playText(sampleTarget, {
-            rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
-          }).catch(() => setStatus("Không phát được — thử lại."));
-        }}
-        listenDisabled={busy}
         listening={speech.listening}
         micDisabled={busy || step === 2}
         onMic={() => void toggleMic()}

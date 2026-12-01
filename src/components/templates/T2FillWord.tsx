@@ -11,6 +11,7 @@ import {
 } from "@/components/PartnerTrustMeter";
 import { PlayBottomDock } from "@/components/PlayBottomDock";
 import { PowerUpBar } from "@/components/PowerUpBar";
+import { SampleListenBar } from "@/components/SampleListenBar";
 import { GameCard } from "@/components/ui/GameCard";
 import { useGame } from "@/context/GameContext";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -285,6 +286,26 @@ export function T2FillWord({
             <p className="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-2 text-left text-sm italic text-[#475569] md:text-base">
               “{question.clue}”
             </p>
+            <SampleListenBar
+              className="mt-2"
+              disabled={busy}
+              onListenWord={() => {
+                void playSample(question.id, answer, { rate: 1 }).catch(() =>
+                  setStatus("Không phát được — thử lại."),
+                );
+              }}
+              onListenSentence={
+                fullSentence
+                  ? () => {
+                      void playText(fullSentence, { rate: 0.95 }).catch(() =>
+                        setStatus("Không phát được câu — thử lại."),
+                      );
+                    }
+                  : undefined
+              }
+              wordLabel="Nghe từ"
+              sentenceLabel="Nghe câu"
+            />
             <p className="font-display mt-2 text-lg font-bold leading-snug text-[#0B1220] md:text-2xl">
               {blankParts.map((part, i) => {
                 if (part === "____") {
@@ -383,23 +404,6 @@ export function T2FillWord({
       </div>
 
       <PlayBottomDock
-        onListen={() => {
-          void playSample(question.id, answer, { rate: 1 }).catch(() =>
-            setStatus("Không phát được — thử lại."),
-          );
-        }}
-        listenDisabled={busy}
-        listenLabel="Nghe từ"
-        onListenSentence={
-          fullSentence
-            ? () => {
-                void playText(fullSentence, { rate: 0.95 }).catch(() =>
-                  setStatus("Không phát được câu — thử lại."),
-                );
-              }
-            : undefined
-        }
-        listenSentenceLabel="Nghe câu"
         listening={speech.listening}
         micDisabled={busy}
         onMic={toggleMic}
