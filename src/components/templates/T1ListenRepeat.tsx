@@ -392,11 +392,16 @@ export function T1ListenRepeat({
     if (speech.listening) {
       speech.stop();
       void micRecRef.current.stop().catch(() => undefined);
+      setStatus("Đã dừng mic — nói xong hệ thống sẽ chấm điểm tự động.");
       return;
     }
     stopSpeaking();
     setHoldIt(null);
-    setStatus(null);
+    setStatus(
+      longMode
+        ? "🎙️ Đang nghe… hãy đọc cả câu. Hệ thống chấm điểm tự động khi nhận giọng."
+        : `🎙️ Đang nghe… hãy nói “${word}”. Hệ thống chấm điểm tự động khi nhận giọng.`,
+    );
     listenStartedAtRef.current = Date.now();
     // Parallel MicRecorder steals the mic from Web Speech on phones — skip on mobile
     if (isRound2 && !shouldAvoidParallelMicCapture()) {
@@ -407,11 +412,12 @@ export function T1ListenRepeat({
 
   const playWordModel = async (rate = 1) => {
     setBusy(true);
-    setStatus(null);
+    setStatus(`🔊 Đang phát: “${word || speakTarget}”…`);
     try {
-      await playSample(question.id, word || speakTarget, { rate });
+      const mode = await playSample(question.id, word || speakTarget, { rate });
+      setStatus(mode === "mp3" ? null : "Đã phát bằng giọng máy (TTS).");
     } catch {
-      setStatus("Không phát được mẫu — thử lại nút Nghe từ.");
+      setStatus("Không phát được mẫu — kiểm tra loa/volume rồi bấm lại Nghe từ.");
     } finally {
       setBusy(false);
     }
@@ -420,9 +426,10 @@ export function T1ListenRepeat({
   const playSentenceModel = async (rate = 0.95) => {
     if (!question.longSentence) return;
     setBusy(true);
-    setStatus(null);
+    setStatus("🔊 Đang phát câu mẫu…");
     try {
       await playText(question.longSentence, { rate });
+      setStatus(null);
     } catch {
       setStatus("Không phát được câu mẫu — thử lại nút Nghe câu.");
     } finally {

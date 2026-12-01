@@ -1,8 +1,8 @@
 /**
- * Sample audio playback: prefer R2 MP3, fall back to Web Speech Synthesis (en-US).
+ * Sample audio: R2 MP3 first, Web Speech TTS fallback.
+ * DOM-attached <audio> + blob fetch for reliable desktop/phone speakers.
  */
 
-import { fetchWithTimeout } from "@/lib/mediaHardware";
 import {
   isLikelyIOS,
   isTouchMobile,
@@ -20,12 +20,40 @@ export type PlaySampleOptions = {
 };
 
 let activeAudio: HTMLAudioElement | null = null;
+let objectUrl: string | null = null;
+
+function revokeObjectUrl(): void {
+  if (!objectUrl) return;
+  try {
+    URL.revokeObjectURL(objectUrl);
+  } catch {
+    /* ignore */
+  }
+  objectUrl = null;
+}
+
+function getDomAudio(): HTMLAudioElement {
+  if (typeof document === "undefined") return new Audio();
+  let el = document.getElementById("sq-sample-audio") as HTMLAudioElement | null;
+  if (!el) {
+    el = document.createElement("audio");
+    el.id = "sq-sample-audio";
+    el.setAttribute("playsinline", "true");
+    el.setAttribute("webkit-playsinline", "true");
+    el.preload = "auto";
+    el.controls = false;
+    el.style.cssText = "position:fixed;width:0;height:0;opacity:0;pointer-events:none";
+    document.body.appendChild(el);
+  }
+  return el;
+}
 
 export function stopSpeaking(): void {
   if (activeAudio) {
     try {
       activeAudio.onended = null;
       activeAudio.onerror = null;
+      activeAudio.onplaying = null;
       activeAudio.pause();
       activeAudio.removeAttribute("src");
       activeAudio.load();
@@ -34,6 +62,7 @@ export function stopSpeaking(): void {
     }
     activeAudio = null;
   }
+  revokeObjectUrl();
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
       window.speechSynthesis.cancel();
@@ -50,8 +79,8 @@ function pickEnUsVoice(): SpeechSynthesisVoice | null {
   }
   const voices = window.speechSynthesis.getVoices();
   return (
+    voices.find((v) => /google/i.test(v.name) && /en(-|_)US/i.test(v.lang)) ??
     voices.find((v) => v.lang === "en-US") ??
-    voices.find((v) => v.lang.toLowerCase().startsWith("en-us")) ??
     voices.find((v) => v.lang.toLowerCase().startsWith("en")) ??
     null
   );
@@ -66,7 +95,7 @@ async function ensureVoicesLoaded(): Promise<void> {
       resolve();
     };
     window.speechSynthesis.addEventListener("voiceschanged", done);
-    window.setTimeout(done, 500);
+    window.setTimeout(done, 400);
   });
 }
 
@@ -83,29 +112,22 @@ async function speakWithSynthesis(
   if (!clean) return;
 
   unlockMediaSync();
-  if (isTouchMobile() || isLikelyIOS()) {
-    await unlockAllMediaPlayback().catch(() => undefined);
-  }
+  await unlockAllMediaPlayback().catch(() => undefined);
   await ensureVoicesLoaded();
 
-  // Chrome: NEVER pause() before speak — leaves engine stuck silent.
-  // Only cancel if nothing important is mid-flight from us.
   try {
-    if (window.speechSynthesis.paused) {
-      window.speechSynthesis.resume();
-    }
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
   } catch {
     /* ignore */
   }
-
-  if (isLikelyIOS()) {
-    await new Promise((r) => window.setTimeout(r, 40));
-  }
-
   try {
     window.speechSynthesis.cancel();
   } catch {
     /* ignore */
+  }
+
+  if (isLikelyIOS() || isTouchMobile()) {
+    await new Promise((r) => window.setTimeout(r, 40));
   }
 
   await new Promise<void>((resolve, reject) => {
@@ -117,7 +139,8 @@ async function speakWithSynthesis(
     const utterance = new SpeechSynthesisUtterance(clean);
     utterance.lang = "en-US";
     utterance.volume = 1;
-    utterance.rate = Math.min(1.4, Math.max(0.55, rate));
+    utterance.rate = Math.min(1.25, Math.max(0.7, rate));
+    utterance.pitch = 1;
     const voice = pickEnUsVoice();
     if (voice) utterance.voice = voice;
 
@@ -158,11 +181,11 @@ async function speakWithSynthesis(
       } catch {
         /* ignore */
       }
-    }, 30);
+    }, 20);
 
     const guardMs = Math.min(
-      20_000,
-      Math.max(2500, clean.split(/\s+/).length * 450),
+      18_000,
+      Math.max(2200, clean.split(/\s+/).length * 420),
     );
     window.setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
@@ -172,16 +195,37 @@ async function speakWithSynthesis(
   });
 }
 
+async function resolvePlayableUrl(url: string): Promise<string> {
+  try {
+    const res = await fetch(url, { mode: "cors", cache: "force-cache" });
+    if (!res.ok) {
+      const err = new Error(`MP3 fetch ${res.status}`) as Error & {
+        status?: number;
+      };
+      err.status = res.status;
+      throw err;
+    }
+    const blob = await res.blob();
+    if (blob.size < 200) throw new Error("MP3 too small");
+    revokeObjectUrl();
+    objectUrl = URL.createObjectURL(blob);
+    return objectUrl;
+  } catch {
+    return url;
+  }
+}
+
 async function playMp3(
   url: string,
   rate: number,
   signal?: AbortSignal,
 ): Promise<void> {
   unlockMediaSync();
-  // iOS/Android: warm HTMLAudio inside the same gesture chain
-  if (isTouchMobile() || isLikelyIOS()) {
-    await unlockAllMediaPlayback().catch(() => undefined);
-  }
+  await unlockAllMediaPlayback().catch(() => undefined);
+
+  const playUrl = await resolvePlayableUrl(url);
+  const audio = getDomAudio();
+  activeAudio = audio;
 
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -189,22 +233,18 @@ async function playMp3(
       return;
     }
 
-    const audio = new Audio();
-    audio.setAttribute("playsinline", "true");
-    audio.setAttribute("webkit-playsinline", "true");
-    (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
-    audio.preload = "auto";
-    audio.volume = 1;
-    audio.playbackRate = Math.min(2, Math.max(0.5, rate));
-    // No crossOrigin — element playback works without CORS credentials mode
-    audio.src = url;
-    activeAudio = audio;
-
     let settled = false;
     const done = (fn: () => void) => {
       if (settled) return;
       settled = true;
       fn();
+    };
+
+    const cleanup = () => {
+      signal?.removeEventListener("abort", onAbort);
+      audio.onended = null;
+      audio.onerror = null;
+      audio.onplaying = null;
     };
 
     const onAbort = () => {
@@ -214,12 +254,13 @@ async function playMp3(
         /* ignore */
       }
       setTtsSpeaking(false);
+      cleanup();
       done(() => reject(new DOMException("Aborted", "AbortError")));
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
     const fail = (err: unknown) => {
-      signal?.removeEventListener("abort", onAbort);
+      cleanup();
       activeAudio = null;
       setTtsSpeaking(false);
       done(() =>
@@ -228,39 +269,55 @@ async function playMp3(
     };
 
     audio.onended = () => {
-      signal?.removeEventListener("abort", onAbort);
+      cleanup();
       activeAudio = null;
       setTtsSpeaking(false);
+      revokeObjectUrl();
       done(() => resolve());
     };
-    audio.onerror = () => fail(new Error("Audio element failed to play"));
+    audio.onerror = () => fail(new Error("Audio element failed"));
 
+    let gotPlaying = false;
+    audio.onplaying = () => {
+      gotPlaying = true;
+    };
+
+    audio.muted = false;
+    audio.volume = 1;
+    audio.defaultMuted = false;
+    audio.playbackRate = Math.min(1.4, Math.max(0.75, rate));
+    audio.src = playUrl;
     setTtsSpeaking(true);
 
-    const attempt = () => {
-      void audio.play().catch((err: unknown) => {
-        // Not loaded yet — retry once data arrives
-        if (audio.readyState < 2) {
-          const retry = () => {
-            audio.removeEventListener("canplay", retry);
-            void audio.play().catch((e) => fail(e));
-          };
-          audio.addEventListener("canplay", retry, { once: true });
-          return;
-        }
-        fail(err);
-      });
+    const start = () => {
+      const p = audio.play();
+      if (p && typeof p.then === "function") {
+        p.catch((err: unknown) => fail(err));
+      }
     };
-    attempt();
+
+    if (audio.readyState >= 2) start();
+    else {
+      audio.addEventListener("canplay", start, { once: true });
+      try {
+        audio.load();
+      } catch {
+        start();
+      }
+    }
 
     window.setTimeout(() => {
-      if (!settled && audio.paused) {
-        fail(new Error("MP3 play timeout"));
+      if (!settled && (!gotPlaying || audio.paused || audio.muted)) {
+        fail(new Error("MP3 did not become audible"));
       }
-    }, 5000);
+    }, 1500);
   });
 }
 
+/**
+ * Play sample for question id.
+ * 1) R2 MP3  2) speechSynthesis fallback
+ */
 export async function playSample(
   questionId: string,
   text: string,
@@ -279,7 +336,7 @@ export async function playSample(
       return "mp3";
     } catch (err) {
       if (signal?.aborted) throw err;
-      console.warn("[tts] MP3 failed, falling back to speechSynthesis", err);
+      console.warn("[tts] MP3 failed → TTS", err);
     }
   }
 
@@ -294,15 +351,4 @@ export async function playText(
   stopSpeaking();
   unlockMediaSync();
   await speakWithSynthesis(text, options.rate ?? 1, options.signal);
-}
-
-export async function probeSampleExists(questionId: string): Promise<boolean> {
-  const url = r2AudioUrl(questionId);
-  if (!url) return false;
-  try {
-    const res = await fetchWithTimeout(url, 1500, { method: "HEAD" });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }

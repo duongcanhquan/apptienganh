@@ -475,6 +475,9 @@ export function T3TalkRetry({
     }
     stopSpeaking();
     setHoldIt(null);
+    setStatus(
+      "🎙️ Đang nghe… hãy nói vào mic. Hệ thống nhận giọng và chấm điểm tự động (không cần bấm Đạt).",
+    );
     listenStartedAtRef.current = Date.now();
     if (step === 1) startRecording();
     // Parallel MicRecorder fights Web Speech on phones — skip on mobile
@@ -805,20 +808,30 @@ export function T3TalkRetry({
       </div>
 
       <PlayBottomDock
-        onListen={() =>
+        onListen={() => {
+          setStatus("🔊 Đang phát mẫu…");
           void playText(sampleTarget, {
             rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
           })
-        }
+            .then(() => setStatus(null))
+            .catch(() => setStatus("Không phát được mẫu — thử lại Nghe mẫu."));
+        }}
         listenDisabled={busy}
         listening={speech.listening}
         micDisabled={busy || step === 2}
         onMic={() => void toggleMic()}
         status={
-          <>
-            Chương 4 · Bước {step}/3
-            {step === 3 ? ` · Lần ${step3Attempt}/2` : ""}
-          </>
+          status ? (
+            status
+          ) : (
+            <>
+              Chương 4 · Bước {step}/3
+              {step === 3 ? ` · Lần ${step3Attempt}/2` : ""}
+              {step !== 2
+                ? " · Bấm mic đỏ để nói — hệ thống chấm điểm tự động"
+                : ""}
+            </>
+          )
         }
         manualEmphasize={speech.forceManual}
         manualDisabled={busy}

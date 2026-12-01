@@ -214,9 +214,15 @@ export function T2FillWord({
     if (busy) return;
     if (speech.listening) {
       speech.stop();
+      setStatus("Đã dừng mic — hệ thống chấm điểm khi nhận đủ câu trả lời.");
       return;
     }
     stopSpeaking();
+    setStatus(
+      step === "word"
+        ? `🎙️ Đang nghe… nói từ “${answer}”. AI/hệ thống sẽ chấm điểm tự động.`
+        : "🎙️ Đang nghe… hãy đọc cả câu. Hệ thống chấm điểm tự động.",
+    );
     speech.start();
   };
 
@@ -382,14 +388,24 @@ export function T2FillWord({
 
       <PlayBottomDock
         onListen={() => {
-          void playSample(question.id, answer, { rate: 1 });
+          setStatus(`🔊 Đang phát: “${answer}”…`);
+          void playSample(question.id, answer, { rate: 1 })
+            .then(() => setStatus(null))
+            .catch(() =>
+              setStatus("Không phát được mẫu — kiểm tra loa rồi thử lại."),
+            );
         }}
         listenDisabled={busy}
         listenLabel="Nghe từ"
         onListenSentence={
           fullSentence
             ? () => {
-                void playText(fullSentence, { rate: 0.95 });
+                setStatus("🔊 Đang phát câu mẫu…");
+                void playText(fullSentence, { rate: 0.95 })
+                  .then(() => setStatus(null))
+                  .catch(() =>
+                    setStatus("Không phát được câu mẫu — thử lại."),
+                  );
               }
             : undefined
         }
