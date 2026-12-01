@@ -8,6 +8,7 @@ import {
 import {
   shouldAvoidParallelMicCapture,
   unlockAllMediaPlayback,
+  unlockMediaSync,
 } from "@/lib/mobileMedia";
 import {
   getSpeechRecognitionConstructor,
@@ -207,11 +208,11 @@ export function useSpeechRecognition(options: Options = {}) {
       }
     };
 
-    // Unlock TTS/SFX in the same gesture; on phones avoid getUserMedia probe
+    // Unlock audio in the same gesture; phones avoid getUserMedia probe
     // (it steals the mic from Web Speech on iOS/Android WebViews).
-    void unlockAllMediaPlayback().catch(() => undefined);
-
+    unlockMediaSync();
     if (shouldAvoidParallelMicCapture()) {
+      void unlockAllMediaPlayback().catch(() => undefined);
       begin();
       return;
     }

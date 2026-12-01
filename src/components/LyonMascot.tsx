@@ -21,9 +21,9 @@ type Props = {
 
 /** Clamp-friendly CSS sizes — safe under Windows 125%/150% scaling + short laptops. */
 const SIZE_CSS: Record<Size, string> = {
-  sm: "clamp(3.25rem, 9vmin, 5.25rem)",
-  md: "clamp(4.25rem, 12vmin, 6.75rem)",
-  lg: "clamp(5.5rem, 16vmin, 9.5rem)",
+  sm: "clamp(2.75rem, 7.5vmin, 4.5rem)",
+  md: "clamp(3.5rem, 10vmin, 5.75rem)",
+  lg: "clamp(4.5rem, 13vmin, 8rem)",
 };
 
 const AURA: Record<LyonState, string> = {

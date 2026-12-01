@@ -3,7 +3,7 @@
 import { Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { MicButton } from "@/components/MicButton";
-import { unlockAllMediaPlayback } from "@/lib/mobileMedia";
+import { unlockMediaSync } from "@/lib/mobileMedia";
 
 type Props = {
   onListen: () => void;
@@ -42,15 +42,16 @@ export function PlayBottomDock({
   onManualPass,
   onManualFail,
 }: Props) {
+  /** Sync unlock only — never await/cancel speech before sample starts. */
   const withUnlock = (fn: () => void) => () => {
-    void unlockAllMediaPlayback().catch(() => undefined);
+    unlockMediaSync();
     fn();
   };
 
   return (
-    <div className="relative z-20 shrink-0 border-t border-sky-100/80 bg-gradient-to-t from-white via-white/95 to-white/80 px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md md:px-3">
+    <div className="relative z-20 shrink-0 border-t border-sky-100/80 bg-gradient-to-t from-white via-white/95 to-white/80 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-md md:px-3">
       {status ? (
-        <div className="mb-1 text-center text-[10px] font-medium text-[#64748B] md:text-[11px]">
+        <div className="mb-0.5 text-center text-[10px] font-medium text-[#64748B] md:text-[11px]">
           {status}
         </div>
       ) : null}
@@ -60,7 +61,7 @@ export function PlayBottomDock({
             type="button"
             disabled={listenDisabled}
             onClick={withUnlock(onListen)}
-            className="btn-3d inline-flex min-h-11 items-center gap-1.5 rounded-xl border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#1E4FA3] shadow-sm disabled:opacity-45 md:min-h-10 md:px-3.5 md:py-1"
+            className="btn-3d inline-flex min-h-10 items-center gap-1.5 rounded-xl border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#1E4FA3] shadow-sm disabled:opacity-45 md:min-h-9 md:px-3.5"
           >
             <Volume2
               className={`h-4 w-4 ${samplePlaying ? "animate-sq-blink text-[#F59E0B]" : ""}`}
@@ -73,7 +74,7 @@ export function PlayBottomDock({
               type="button"
               disabled={listenDisabled}
               onClick={withUnlock(onListenSentence)}
-              className="btn-3d inline-flex min-h-10 items-center gap-1 rounded-xl border-[#BFDBFE] bg-[#E8F1FF] px-2.5 py-1.5 text-[11px] font-bold text-[#1E4FA3] shadow-sm disabled:opacity-45 md:min-h-9 md:text-xs"
+              className="btn-3d inline-flex min-h-9 items-center gap-1 rounded-xl border-[#BFDBFE] bg-[#E8F1FF] px-2.5 py-1 text-[11px] font-bold text-[#1E4FA3] shadow-sm disabled:opacity-45 md:text-xs"
             >
               <Volume2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{listenSentenceLabel}</span>
@@ -104,7 +105,7 @@ export function PlayBottomDock({
               type="button"
               disabled={manualDisabled}
               onClick={onManualPass}
-              className={`btn-3d min-h-11 rounded-xl border-emerald-800 bg-gradient-to-b from-emerald-400 to-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-45 md:min-h-9 md:px-3 md:py-1.5 ${
+              className={`btn-3d min-h-10 rounded-xl border-emerald-800 bg-gradient-to-b from-emerald-400 to-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm disabled:opacity-45 md:min-h-9 ${
                 manualEmphasize ? "ring-2 ring-[#FBBF24]" : ""
               }`}
             >
@@ -114,7 +115,7 @@ export function PlayBottomDock({
               type="button"
               disabled={manualDisabled}
               onClick={onManualFail}
-              className={`btn-3d min-h-11 rounded-xl border-red-900 bg-gradient-to-b from-[#E11D48] to-[#D32F2F] px-3 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-45 md:min-h-9 md:px-3 md:py-1.5 ${
+              className={`btn-3d min-h-10 rounded-xl border-red-900 bg-gradient-to-b from-[#E11D48] to-[#D32F2F] px-3 py-1.5 text-xs font-bold text-white shadow-sm disabled:opacity-45 md:min-h-9 ${
                 manualEmphasize ? "ring-2 ring-[#FBBF24]" : ""
               }`}
             >

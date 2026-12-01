@@ -223,7 +223,7 @@ export function M0Home() {
         }
       />
 
-      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
+      <div className="sq-desktop-fit mt-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
         {/* Left — Lyon stage */}
         <section className="sq-mobile-home-lyon relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/45 shadow-xl shadow-blue-900/10 lg:col-span-5">
           <div className="pointer-events-none absolute left-1/2 top-6 h-28 w-28 -translate-x-1/2 rounded-full bg-[#FBBF24]/30 blur-2xl md:h-36 md:w-36" />

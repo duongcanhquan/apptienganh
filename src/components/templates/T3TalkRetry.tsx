@@ -576,8 +576,8 @@ export function T3TalkRetry({
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden px-2 py-1.5 md:gap-2 md:px-2.5 lg:grid-cols-12">
-        <aside className="sq-mobile-aside flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm lg:col-span-4">
+      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1 overflow-hidden px-2 py-1 md:gap-1.5 md:px-2.5 lg:grid-cols-12">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-1.5 shadow-sm lg:col-span-3">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
@@ -590,13 +590,13 @@ export function T3TalkRetry({
           <PartnerTrustMeter
             trust={partnerTrust}
             topic={topic}
-            className="sq-mobile-aside-meter w-full shrink-0 !shadow-sm"
+            className="sq-mobile-aside-meter sq-desktop-hide-short w-full shrink-0 !shadow-sm"
           />
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
           <GameCard
-            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-left md:!p-3"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-left md:!p-2.5"
             glow="studio"
           >
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">

@@ -30,8 +30,8 @@ export function M6RoundResult() {
   return (
     <ScreenShell>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
-        <div className="sq-bento-card flex w-full max-w-3xl flex-col overflow-hidden p-3 md:flex-row md:items-center md:gap-5 md:p-5">
-          <div className="flex shrink-0 flex-col items-center gap-2 md:w-[38%]">
+        <div className="sq-bento-card sq-desktop-fit flex w-full max-w-3xl flex-col overflow-hidden p-2.5 md:flex-row md:items-center md:gap-4 md:p-4">
+          <div className="flex shrink-0 flex-col items-center gap-1.5 md:w-[36%]">
             <FeedbackStars count={stars} compact />
             <LyonMascot
               state={lyonMood === "idle" ? "celebrate" : lyonMood}
@@ -40,32 +40,32 @@ export function M6RoundResult() {
             />
           </div>
 
-          <div className="mt-2 flex min-w-0 flex-1 flex-col items-center text-center md:mt-0 md:items-start md:text-left">
-            <div className="w-full rounded-xl bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] px-3 py-2.5 text-white shadow-md">
+          <div className="mt-1.5 flex min-w-0 flex-1 flex-col items-center text-center md:mt-0 md:items-start md:text-left">
+            <div className="w-full rounded-xl bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] px-3 py-2 text-white shadow-md">
               <p className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
                 Chương {currentRound} · {ROUND_LEVEL[currentRound]}
               </p>
-              <h2 className="font-display mt-0.5 text-xl font-extrabold md:text-2xl">
+              <h2 className="font-display mt-0.5 text-lg font-extrabold md:text-xl">
                 {meta.name} hoàn thành!
               </h2>
             </div>
 
-            <p className="font-display mt-3 text-3xl font-black text-[#1E4FA3] md:text-4xl">
+            <p className="font-display mt-2 text-2xl font-black text-[#1E4FA3] md:text-3xl">
               {roundScore}
               <span className="text-base text-[#94A3B8]"> / {max}</span>
             </p>
 
             {!isLast ? (
-              <p className="mt-1.5 max-w-sm text-xs text-[#64748B]">
+              <p className="mt-1 max-w-sm text-xs text-[#64748B]">
                 Tiếp theo mở thẻ năng lực Roguelike, rồi vào Chương {nextRound}.
               </p>
             ) : (
-              <p className="mt-1.5 max-w-sm text-xs text-[#64748B]">
+              <p className="mt-1 max-w-sm text-xs text-[#64748B]">
                 Bạn đã hoàn thành 4 chương — xem phiếu đánh giá tổng kết.
               </p>
             )}
 
-            <div className="mt-3 flex w-full flex-col gap-2 sm:flex-row">
+            <div className="mt-2.5 flex w-full flex-col gap-2 sm:flex-row">
               {isLast ? (
                 <Button onClick={stopAfterRound} className="min-w-44">
                   Xem Phiếu Điểm →

@@ -77,8 +77,8 @@ export function M5QuestionResult() {
         onExit={requestHome}
       />
 
-      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
-        <aside className="sq-mobile-aside flex min-h-0 flex-row items-center gap-3 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#ECFDF5] p-2.5 shadow-sm lg:col-span-4 lg:max-h-none lg:flex-col lg:justify-center lg:gap-2 lg:p-3">
+      <div className="sq-desktop-fit mt-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-row items-center gap-2 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#ECFDF5] p-2 shadow-sm lg:col-span-3 lg:max-h-none lg:flex-col lg:justify-center lg:gap-1.5 lg:p-2.5">
           <div className="flex flex-col items-center gap-1">
             <FeedbackStars count={stars} compact />
             <p className="font-display text-xl font-black text-[#10B981] md:text-2xl">
@@ -98,13 +98,13 @@ export function M5QuestionResult() {
           ) : null}
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
           <GameCard
-            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-left md:!p-3.5"
+            className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-left md:!p-3"
             glow={passed ? "correct" : "wrong"}
             shake={!passed}
           >
-            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+            <div className="sq-scroll min-h-0 flex-1 space-y-1 overflow-y-auto">
               <div>
                 <p className="font-display text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
                   Mình nghe được

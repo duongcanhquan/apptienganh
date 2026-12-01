@@ -175,7 +175,7 @@ export function M7Summary() {
 
   return (
     <ScreenShell className="!gap-0">
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden lg:grid-cols-12 lg:gap-3">
+      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
         {/* Left — PNG export certificate */}
         <div
           ref={cardRef}

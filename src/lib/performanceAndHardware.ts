@@ -56,6 +56,10 @@ export function getSharedAudioContext(): AudioContext | null {
       if (!Ctor) return null;
       sharedAudioContext = new Ctor();
     }
+    if (typeof window !== "undefined") {
+      (window as unknown as { __sqAudioCtx?: AudioContext }).__sqAudioCtx =
+        sharedAudioContext;
+    }
     return sharedAudioContext;
   } catch {
     return null;
@@ -66,6 +70,9 @@ export async function resumeSharedAudioContext(): Promise<AudioContext | null> {
   const ctx = getSharedAudioContext();
   if (!ctx) return null;
   try {
+    if (typeof window !== "undefined") {
+      (window as unknown as { __sqAudioCtx?: AudioContext }).__sqAudioCtx = ctx;
+    }
     if (ctx.state === "suspended") await ctx.resume();
   } catch {
     /* ignore */

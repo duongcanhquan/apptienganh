@@ -440,7 +440,7 @@ export function T1ListenRepeat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 px-2 pt-1.5 md:px-2.5">
+      <div className="shrink-0 px-2 pt-1 md:px-2.5">
         <PowerUpBar
           slowMo={powerUps.slowMo}
           tip={powerUps.tip}
@@ -461,8 +461,8 @@ export function T1ListenRepeat({
         />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden px-2 py-1.5 md:gap-2 md:px-2.5 lg:grid-cols-12">
-        <aside className="sq-mobile-aside flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm lg:col-span-4">
+      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1 overflow-hidden px-2 py-1 md:gap-1.5 md:px-2.5 lg:grid-cols-12">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-1.5 shadow-sm lg:col-span-3">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
@@ -477,31 +477,31 @@ export function T1ListenRepeat({
             stressIndex={stressIdx}
             listening={speech.listening}
             audioLevel={lyon?.audioLevel}
-            className="sq-mobile-aside-meter mt-1 w-full shrink-0"
+            className="sq-mobile-aside-meter sq-desktop-hide-short mt-1 w-full shrink-0"
           />
-          <div className="sq-mobile-aside-meter mt-1.5 flex shrink-0 items-center justify-center gap-2">
+          <div className="sq-mobile-aside-meter mt-1 flex shrink-0 items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => setMirror((v) => !v)}
               className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E4FA3] shadow-sm"
             >
-              {mirror ? "Tắt gương" : "Gương khẩu hình"}
+              {mirror ? "Tắt gương" : "Gương"}
             </button>
             {mirror ? (
               <video
                 ref={videoRef}
                 muted
                 playsInline
-                className="h-11 w-11 rounded-full border-2 border-white object-cover shadow [transform:scaleX(-1)]"
+                className="h-10 w-10 rounded-full border-2 border-white object-cover shadow [transform:scaleX(-1)]"
               />
             ) : null}
           </div>
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-8">
-          <GameCard className="relative flex min-h-0 flex-1 flex-col overflow-hidden !p-2.5 text-center md:!p-3.5">
-            <div className="min-h-0 flex-1 overflow-hidden">
-              <p className="font-display text-[clamp(1.5rem,3.8vmin,2.75rem)] font-extrabold leading-none text-[#0B1220]">
+        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
+          <GameCard className="relative flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-center md:!p-3">
+            <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
+              <p className="font-display text-[clamp(1.35rem,3.2vmin,2.35rem)] font-extrabold leading-none text-[#0B1220]">
                 {word}
               </p>
               {question.ipa ? (
@@ -524,7 +524,7 @@ export function T1ListenRepeat({
               />
 
               {question.longSentence ? (
-                <div className="mt-1.5 rounded-xl bg-[#E8F1FF] px-2.5 py-1.5 text-left md:mt-2 md:px-3">
+                <div className="mt-1 max-h-[28vh] overflow-hidden rounded-xl bg-[#E8F1FF] px-2 py-1.5 text-left md:px-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
                       Câu mẫu · Thought groups

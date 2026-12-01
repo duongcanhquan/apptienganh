@@ -285,22 +285,42 @@ html.sq-perf-low .ambient-blob {
   font-weight: 600;
 }
 
+/* Desktop: keep entire game in one viewport — no page scroll */
+@media (min-width: 1024px) {
+  .sq-desktop-fit {
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  .sq-desktop-aside {
+    max-height: none;
+  }
+}
+
 /* Laptop / short viewport density (1366×768, 125% scaling) */
-@media (max-height: 820px) {
+@media (max-height: 900px) {
   body {
     font-size: 13.5px;
   }
-  .sq-compact-gap {
-    gap: 0.5rem !important;
-  }
   .sq-bento-card {
-    border-radius: 18px;
+    border-radius: 16px;
+  }
+  .sq-desktop-hide-short {
+    display: none !important;
+  }
+}
+
+@media (max-height: 820px) {
+  body {
+    font-size: 13px;
+  }
+  .sq-compact-gap {
+    gap: 0.4rem !important;
   }
 }
 
 @media (max-height: 700px) {
   body {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 }
 
