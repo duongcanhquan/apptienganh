@@ -1,0 +1,122 @@
+{
+  "name": "Speak Quest — Gửi phiếu điểm",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "speak-quest-report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-speak-quest",
+      "name": "Webhook Speak Quest",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [260, 300],
+      "webhookId": "speak-quest-report"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst headers = item.headers || {};\nconst incoming = String(headers['x-speak-quest-secret'] || headers['X-Speak-Quest-Secret'] || '');\nconst expected = String($env.SPEAK_QUEST_WEBHOOK_SECRET || '');\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\n\nif (expected && incoming !== expected) {\n  return [{ json: { _reject: true, statusCode: 401, error: 'Unauthorized secret' } }];\n}\n\nconst to = String(body.to || '').trim();\nif (!to) {\n  return [{ json: { _reject: true, statusCode: 400, error: 'Missing to email' } }];\n}\n\nreturn [{\n  json: {\n    _reject: false,\n    to,\n    cc: body.cc || '',\n    subject: body.subject || `Speak Quest — Phiếu điểm ${body.grade || ''}`,\n    html: body.html || `<p>Speak Quest · ${body.studentName || ''} · ${body.grade || ''} · ${body.totalScore}/${body.maxScore}</p>`,\n    studentName: body.studentName || '',\n    studentId: body.studentId || '',\n    grade: body.grade || '',\n    totalScore: body.totalScore,\n    maxScore: body.maxScore,\n    verificationId: body.verificationId || '',\n    cefr: body.cefr || '',\n    jobReadyLabel: body.jobReadyLabel || '',\n    weakWords: body.weakWords || [],\n    skillScores: body.skillScores || {},\n    report: body.report || {},\n    partnerTrust: body.partnerTrust,\n    sentAt: body.sentAt || new Date().toISOString(),\n  }\n}];"
+      },
+      "id": "prepare-payload",
+      "name": "Chuẩn hoá payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "not-reject",
+              "leftValue": "={{ $json._reject }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-valid",
+      "name": "IF hợp lệ",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.SPEAK_QUEST_FROM_EMAIL || 'noreply@example.com' }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "html": "={{ $json.html }}",
+        "options": {
+          "ccEmail": "={{ $json.cc || undefined }}"
+        }
+      },
+      "id": "send-email",
+      "name": "Gửi Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1020, 220],
+      "notesInFlow": true,
+      "notes": "Gắn credential SMTP/Gmail tại đây. Có thể thay bằng node Gmail."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, provider: 'n8n', to: $json.to, verificationId: $json.verificationId }) }}",
+        "options": { "responseCode": 200 }
+      },
+      "id": "respond-ok",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1280, 220]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error || 'Rejected' }) }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode || 400 }}"
+        }
+      },
+      "id": "respond-err",
+      "name": "Respond Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1020, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Speak Quest": {
+      "main": [[{ "node": "Chuẩn hoá payload", "type": "main", "index": 0 }]]
+    },
+    "Chuẩn hoá payload": {
+      "main": [[{ "node": "IF hợp lệ", "type": "main", "index": 0 }]]
+    },
+    "IF hợp lệ": {
+      "main": [
+        [{ "node": "Gửi Email (SMTP)", "type": "main", "index": 0 }],
+        [{ "node": "Respond Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gửi Email (SMTP)": {
+      "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateCredsSetupCompleted": false }
+}

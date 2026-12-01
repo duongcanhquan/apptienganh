@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
 import type { AiSessionReport, SkillScores } from "@/types/game";
 
 export type SendReportRequest = {
@@ -70,7 +69,7 @@ function buildHtml(body: SendReportRequest): string {
       <table width="640" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 12px 40px rgba(30,79,163,0.15);">
         <tr>
           <td style="background:linear-gradient(135deg,#1E4FA3,#3b82f6);padding:28px 32px;color:#fff;">
-            <div style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.85;">Cao đẳng Việt Mỹ Hà Nội</div>
+            <div style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.85;">Cao đẳng Việt Mỹ Hà Nội · EQuest</div>
             <div style="font-size:28px;font-weight:800;margin-top:6px;">Speak Quest V4.0</div>
             <div style="margin-top:8px;opacity:0.9;">Phiếu đánh giá năng lực giao tiếp tiếng Anh</div>
           </td>
@@ -124,7 +123,7 @@ function buildHtml(body: SendReportRequest): string {
         </tr>
         <tr>
           <td style="padding:16px 32px 24px;font-size:12px;color:#94a3b8;border-top:1px solid #eef2f7;">
-            Verification ID ${escapeHtml(body.verificationId || "—")} · Uy tín đối tác ${body.partnerTrust != null ? Math.round(body.partnerTrust) + "%" : "—"} · Không lưu database.
+            Verification ID ${escapeHtml(body.verificationId || "—")} · Uy tín đối tác ${body.partnerTrust != null ? Math.round(body.partnerTrust) + "%" : "—"} · Gửi qua n8n.
           </td>
         </tr>
       </table>
@@ -155,17 +154,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email CC không hợp lệ" }, { status: 400 });
   }
 
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
+  const webhookUrl = process.env.N8N_WEBHOOK_URL?.trim();
+  if (!webhookUrl) {
     return NextResponse.json(
-      { error: "RESEND_API_KEY chưa được cấu hình trên server" },
+      {
+        error:
+          "N8N_WEBHOOK_URL chưa được cấu hình trên Vercel. Dán URL Production webhook của n8n.",
+      },
       { status: 503 },
     );
   }
-
-  const from =
-    process.env.RESEND_FROM_EMAIL?.trim() ||
-    "Speak Quest <onboarding@resend.dev>";
 
   const report = body.report ?? {
     overview: "",
@@ -173,42 +171,92 @@ export async function POST(req: Request) {
     roadmap: "",
     weakWords: [],
   };
+  const skillScores = body.skillScores ?? {
+    ipa: 0,
+    stress: 0,
+    context: 0,
+    communication: 0,
+  };
+  const weakWords = body.weakWords ?? report.weakWords ?? [];
+  const subject = `Speak Quest — Phiếu điểm ${body.grade} (${body.totalScore}/${body.maxScore})`;
+  const html = buildHtml({
+    ...body,
+    to,
+    cc,
+    report,
+    weakWords,
+    skillScores,
+  });
+
+  const payload = {
+    event: "speak_quest.report",
+    source: "speak-quest-vercel",
+    sentAt: new Date().toISOString(),
+    to,
+    cc: cc || null,
+    subject,
+    html,
+    studentName: body.studentName?.trim() || "",
+    studentId: body.studentId?.trim() || "",
+    grade: body.grade,
+    totalScore: body.totalScore,
+    maxScore: body.maxScore,
+    verificationId: body.verificationId || "",
+    cefr: body.cefr || "",
+    jobReadyLabel: body.jobReadyLabel || "",
+    jobAxes: body.jobAxes ?? null,
+    partnerTrust: body.partnerTrust ?? null,
+    skillScores,
+    weakWords,
+    report,
+  };
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const secret = process.env.N8N_WEBHOOK_SECRET?.trim();
+  if (secret) {
+    headers["X-Speak-Quest-Secret"] = secret;
+  }
 
   try {
-    const resend = new Resend(apiKey);
-    const html = buildHtml({
-      ...body,
-      to,
-      cc,
-      report,
-      weakWords: body.weakWords ?? report.weakWords ?? [],
-      skillScores: body.skillScores ?? {
-        ipa: 0,
-        stress: 0,
-        context: 0,
-        communication: 0,
-      },
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20_000);
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: ctrl.signal,
     });
+    clearTimeout(timer);
 
-    const { data, error } = await resend.emails.send({
-      from,
-      to: [to],
-      ...(cc ? { cc: [cc] } : {}),
-      subject: `Speak Quest — Phiếu điểm ${body.grade} (${body.totalScore}/${body.maxScore})`,
-      html,
-    });
+    const text = await res.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = { raw: text.slice(0, 500) };
+    }
 
-    if (error) {
-      console.error("[send-report]", error);
+    if (!res.ok) {
+      console.error("[send-report] n8n", res.status, data);
       return NextResponse.json(
-        { error: error.message || "Gửi email thất bại" },
+        {
+          error: `n8n webhook lỗi HTTP ${res.status}. Kiểm tra workflow Active + URL Production.`,
+        },
         { status: 502 },
       );
     }
 
-    return NextResponse.json({ ok: true, id: data?.id ?? null });
+    return NextResponse.json({ ok: true, provider: "n8n", data });
   } catch (err) {
-    console.error("[send-report]", err);
-    return NextResponse.json({ error: "Gửi email thất bại" }, { status: 500 });
+    console.error("[send-report] n8n", err);
+    return NextResponse.json(
+      {
+        error:
+          "Không gọi được n8n webhook (timeout/mạng). Kiểm tra URL public và firewall.",
+      },
+      { status: 500 },
+    );
   }
 }
