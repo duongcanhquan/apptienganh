@@ -91,6 +91,7 @@ export function T2FillWord({
   const [extraHint, setExtraHint] = useState(false);
   const wordPercentRef = useRef(0);
   const scoringLockRef = useRef(false);
+  const finishingRef = useRef(false);
 
   const resetAttemptLocal = useCallback(() => {
     setStep("word");
@@ -98,10 +99,13 @@ export function T2FillWord({
     setStatus(null);
     wordPercentRef.current = 0;
     scoringLockRef.current = false;
+    finishingRef.current = false;
   }, []);
 
   const finishQuestion = useCallback(
     (outcome: ScoreOutcome, heard: string) => {
+      if (finishingRef.current) return;
+      finishingRef.current = true;
       adjustPartnerTrust(
         trustDeltaFromTranscript(heard, null, question.keywords) +
           (outcome.passed ? 10 : -4),

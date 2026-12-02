@@ -75,6 +75,7 @@ export function M5QuestionResult() {
     shields,
     comboStreak,
     feverMode,
+    practiceLocale,
   } = useGame();
 
   const [showVideo, setShowVideo] = useState(false);
@@ -242,7 +243,7 @@ export function M5QuestionResult() {
                             ?.nativeProVersion ||
                             lastQuestionResult.correctedSentence ||
                             "",
-                          { rate: 0.95 },
+                          { rate: 0.95, locale: practiceLocale },
                         )
                       }
                     >

@@ -253,16 +253,6 @@ export function T1ListenRepeat({
     act: question.act,
     matchAgainst: longMode ? speakTarget : word || speakTarget,
     onFinal: (result) => {
-      const outcome = scoreRound1or2({
-        question: {
-          ...question,
-          word: longMode ? speakTarget.split(/\s+/)[0] ?? word : word,
-        },
-        transcript: result.transcript,
-        confidence: result.confidence,
-        attempt,
-      });
-
       if (longMode) {
         const longOutcome: ScoreOutcome = {
           ...scoreShadowing({
@@ -281,6 +271,15 @@ export function T1ListenRepeat({
         return;
       }
 
+      const outcome = scoreRound1or2({
+        question: {
+          ...question,
+          word,
+        },
+        transcript: result.transcript,
+        confidence: result.confidence,
+        attempt,
+      });
       void runAudioGate(
         outcome,
         outcome.passed || attempt >= 3 ? "complete" : "retry",

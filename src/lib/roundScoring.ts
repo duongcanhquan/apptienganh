@@ -83,6 +83,8 @@ export type ScoreOutcome = {
   matchPercent?: number;
   asrConfidence?: number;
   matchQuality?: MatchQuality;
+  /** Override context attempt (Round 4 manages its own tries). */
+  attemptUsed?: AttemptNumber;
   expressionLadder?: {
     userSaid: string;
     grammarFixed: string;
@@ -442,7 +444,13 @@ export function finalizeRound4(params: {
     score,
     stars: starsFromRatio(score / maxScore),
     matchPercent,
-    matchQuality: passed ? "correct" : quality === "near_miss" ? "near_miss" : "wrong",
+    matchQuality: passed
+      ? "correct"
+      : score > 0
+        ? "near_miss"
+        : quality === "near_miss"
+          ? "near_miss"
+          : "wrong",
     heardText: params.heardText,
     feedback: params.feedback,
     detail: `Trả lời: ${step1}/25 · Phát âm lại: ${step3}/15`,

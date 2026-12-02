@@ -382,6 +382,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     stopSpeaking();
     setState((prev) => ({
       ...initialState,
+      practiceLocale: prev.practiceLocale,
       usedIds: prev.usedIds,
       sessionLogs: prev.sessionLogs,
       skillScores: prev.skillScores,

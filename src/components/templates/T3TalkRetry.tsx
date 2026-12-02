@@ -24,7 +24,6 @@ import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion, LyonMood } from "@/types/game";
 import { QUESTION_TYPE_LABELS } from "@/types/game";
 import { FlipTipCard } from "@/components/FlipTipCard";
-import { HoldItOverlay } from "@/components/HoldItOverlay";
 import { PartnerTrustMeter } from "@/components/PartnerTrustMeter";
 import { PowerUpBar } from "@/components/PowerUpBar";
 import { StudioCameraHud } from "@/components/StudioCameraHud";
@@ -99,11 +98,6 @@ export function T3TalkRetry({
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [showFormula, setShowFormula] = useState(false);
-  const [holdIt, setHoldIt] = useState<{
-    errors: string[];
-    feedbackVi: string;
-    highlight: string;
-  } | null>(null);
   const freeHint = boons.keywordHint
     ? (question.hintKeywords?.[0] || question.keywords?.[0] || null)
     : null;
@@ -255,9 +249,12 @@ export function T3TalkRetry({
         expressionLadder: ladder,
         answerDurationMs: duration,
       });
-      onComplete(outcome);
+      onComplete({
+        ...outcome,
+        attemptUsed: Math.max(step1Attempt, step3Attempt) as 1 | 2 | 3,
+      });
     },
-    [evaluation, onComplete, userTranscript, videoUrl],
+    [evaluation, onComplete, step1Attempt, step3Attempt, userTranscript, videoUrl],
   );
 
   const handleStep3Final = useCallback(
@@ -439,7 +436,6 @@ export function T3TalkRetry({
       return;
     }
     stopSpeaking();
-    setHoldIt(null);
     setStatus("Đang nghe…");
     listenStartedAtRef.current = Date.now();
     if (step === 1) startRecording();
@@ -798,20 +794,6 @@ export function T3TalkRetry({
         }
       />
 
-      <HoldItOverlay
-        open={Boolean(holdIt)}
-        errors={holdIt?.errors ?? []}
-        feedbackVi={holdIt?.feedbackVi}
-        highlight={holdIt?.highlight}
-        onRetry={() => {
-          setHoldIt(null);
-          void playText(sample || ask, {
-            rate: 0.7,
-            locale: practiceLocale,
-          });
-        }}
-      />
-
       <ManualGradeBar
         emphasize={speech.forceManual}
         disabled={busy || finishingRef.current}
@@ -821,23 +803,25 @@ export function T3TalkRetry({
             completeRound4(12, speech.heardText || userTranscript, "Bạn tự chấm Đạt.");
             return;
           }
-          onComplete(
-            manualPass({
+          onComplete({
+            ...manualPass({
               question,
               attempt: step1Attempt,
               heardText: speech.heardText || userTranscript,
             }),
-          );
+            attemptUsed: step1Attempt,
+          });
         }}
         onFail={() => {
           if (finishingRef.current) return;
-          onComplete(
-            manualFail({
+          onComplete({
+            ...manualFail({
               question,
               attempt: step1Attempt,
               heardText: speech.heardText || userTranscript,
             }),
-          );
+            attemptUsed: step1Attempt,
+          });
         }}
       />
     </div>

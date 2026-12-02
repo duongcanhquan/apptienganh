@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { LivePromptHighlight } from "@/components/LivePromptHighlight";
+import { useGame } from "@/context/GameContext";
 import { chunkThoughtGroups } from "@/lib/thoughtChunks";
 import { playText } from "@/lib/tts";
 
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function ThoughtChunkPractice({ sentence, heard, enabled }: Props) {
+  const { practiceLocale } = useGame();
   const groups = useMemo(() => chunkThoughtGroups(sentence), [sentence]);
   const [chunkMode, setChunkMode] = useState(false);
   const [chunkIndex, setChunkIndex] = useState(0);
@@ -55,7 +57,9 @@ export function ThoughtChunkPractice({ sentence, heard, enabled }: Props) {
               size="md"
               variant="secondary"
               className="!min-h-9 !px-3 !text-xs"
-              onClick={() => void playText(active, { rate: 0.85 })}
+              onClick={() =>
+                void playText(active, { rate: 0.85, locale: practiceLocale })
+              }
             >
               Nghe cụm
             </Button>

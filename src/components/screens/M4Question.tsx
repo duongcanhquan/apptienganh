@@ -38,6 +38,7 @@ export function M4Question() {
     showGuide,
     closeGuide,
     practiceLocale,
+    screen,
   } = useGame();
 
   const listening = lyonMood === "listening";
@@ -62,7 +63,7 @@ export function M4Question() {
         score: outcome.score,
         maxScore: outcome.maxScore,
         stars: outcome.stars,
-        attempt,
+        attempt: outcome.attemptUsed ?? attempt,
         heardText: outcome.heardText,
         feedback: outcome.feedback,
         wrongWords: outcome.weakWords,
@@ -91,11 +92,12 @@ export function M4Question() {
     (isListening: boolean) => {
       if (isListening) {
         setLyon("listening", "Suỵt… Lyon đang vểnh tai nghe bạn nè.");
-      } else {
+      } else if (screen === "M4") {
+        // Don't clobber celebrate/encourage after submit moves to M5.
         setLyon("idle", "Nhìn câu mẫu, hít sâu, rồi bấm mic khi sẵn sàng.");
       }
     },
-    [setLyon],
+    [setLyon, screen],
   );
 
   if (!currentQuestion) {
