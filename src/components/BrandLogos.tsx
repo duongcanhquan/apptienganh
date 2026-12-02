@@ -82,7 +82,7 @@ export function HomeBrandHeader({ actions }: { actions?: ReactNode }) {
         <VietMyLogo size="sm" priority className="shrink-0 !h-14 md:!h-16" />
         <div className="min-w-0">
           <h1 className="font-display truncate text-xl font-extrabold leading-none tracking-tight text-[#0B1220] md:text-2xl">
-            Speak <span className="text-[#1E4FA3]">Quest</span>
+            Lyon <span className="text-[#1E4FA3]">Speak</span>
           </h1>
           <p className="sq-ui mt-0.5 hidden text-xs font-bold text-[#334155] sm:block">
             Cao đẳng Việt Mỹ · Hà Nội
@@ -127,7 +127,7 @@ export function ScorecardBrandLockup() {
         <EQuestLogo size="xs" className="!h-9" />
       </div>
       <p className="font-display text-[10px] font-bold uppercase tracking-[0.22em] text-[#1E4FA3]">
-        Speak Quest · Real-world Assessment
+        Lyon Speak · Real-world Assessment
       </p>
     </div>
   );

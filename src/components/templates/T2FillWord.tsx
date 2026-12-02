@@ -21,10 +21,9 @@ import {
   getAnswerIpa,
 } from "@/lib/pronunciation";
 import {
-  finalizeRound3,
-  manualFail,
-  scoreRound3Sentence,
-  scoreRound3Word,
+  scoreFromPercent,
+  scoreSpokenAttempt,
+  spokenMatchPercent,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { playRetry } from "@/lib/sfx";
@@ -81,115 +80,101 @@ export function T2FillWord({
 
   const [step, setStep] = useState<Step>("word");
   const [wordPassed, setWordPassed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [extraHint, setExtraHint] = useState(false);
-  const heardParts = useRef<{ word: string; sentence: string }>({
-    word: "",
-    sentence: "",
-  });
-  const finishingRef = useRef(false);
+  const wordPercentRef = useRef(0);
 
   const resetAttemptLocal = useCallback(() => {
     setStep("word");
     setWordPassed(false);
     setStatus(null);
-    heardParts.current = { word: "", sentence: "" };
+    wordPercentRef.current = 0;
   }, []);
 
-  const finishAttempt = useCallback(
-    async (
-      wordOk: boolean,
-      sentenceOk: boolean,
-      heardText: string,
-      next: "complete" | "retry",
-    ) => {
-      if (finishingRef.current) return;
-      finishingRef.current = true;
-      setBusy(true);
-
-      const outcome = finalizeRound3({
-        question,
-        attempt,
-        wordPassed: wordOk,
-        sentencePassed: sentenceOk,
-        heardText,
-      });
-
-      if (next === "retry") {
-        playRetry();
-        setExtraHint(true);
-        setStatus(outcome.feedback);
-        onAttemptChange(2);
-        resetAttemptLocal();
-        // Script: show first letter + IPA on attempt 2; keep clue.
-        finishingRef.current = false;
-        setBusy(false);
-        return;
-      }
-
+  const finishQuestion = useCallback(
+    (outcome: ScoreOutcome, heard: string) => {
       adjustPartnerTrust(
-        trustDeltaFromTranscript(heardText, null, question.keywords) +
-          (wordOk && sentenceOk ? 10 : wordOk ? 3 : -12),
+        trustDeltaFromTranscript(heard, null, question.keywords) +
+          (outcome.passed ? 10 : -4),
       );
       onComplete(outcome);
-      finishingRef.current = false;
-      setBusy(false);
       void playText(
         `${outcome.passed ? "Yes! " : ""}The word is ${answer}. ${fullSentence}`,
         { rate: 1 },
       ).catch(() => undefined);
     },
-    [
-      adjustPartnerTrust,
-      answer,
-      attempt,
-      fullSentence,
-      onAttemptChange,
-      onComplete,
-      question,
-      resetAttemptLocal,
-    ],
+    [adjustPartnerTrust, answer, fullSentence, onComplete, question.keywords],
   );
 
   const speech = useSpeechRecognition({
     lang: "en-US",
     act: 3,
     onFinal: (result) => {
-      if (step === "word") {
-        const { passed, heardText } = scoreRound3Word({
-          question,
-          transcript: result.transcript,
-        });
-        heardParts.current.word = heardText;
-        if (passed) {
-          setWordPassed(true);
-          setStep("sentence");
-          setStatus("Đọc cả câu.");
-        } else if (attempt === 1) {
-          void finishAttempt(false, false, heardText, "retry");
-        } else {
-          void finishAttempt(false, false, heardText, "complete");
-        }
-        return;
-      }
-
-      const sentence = scoreRound3Sentence({
+      const sayingSentence = step === "sentence";
+      const expected = sayingSentence ? fullSentence || answer : answer;
+      const outcome = scoreSpokenAttempt({
         question,
+        expected,
         transcript: result.transcript,
+        attempt,
       });
-      heardParts.current.sentence = sentence.heardText;
-      const heard = [heardParts.current.word, sentence.heardText]
-        .filter(Boolean)
-        .join(" | ");
 
-      const raw = (wordPassed ? 15 : 0) + (sentence.passed ? 15 : 0);
-      // Full fail on attempt 1 → retry; otherwise finalize (partial or full).
-      if (raw === 0 && attempt === 1) {
-        void finishAttempt(false, false, heard, "retry");
+      if (!sayingSentence) {
+        const sentencePercent = fullSentence
+          ? spokenMatchPercent(fullSentence, result.transcript)
+          : 0;
+        if (sentencePercent >= 60) {
+          finishQuestion(
+            scoreFromPercent({
+              question,
+              percent: sentencePercent,
+              transcript: result.transcript,
+              attempt,
+            }),
+            result.transcript,
+          );
+          return;
+        }
+        if (!outcome.passed && attempt === 1) {
+          playRetry();
+          setExtraHint(true);
+          setStatus(outcome.feedback);
+          onAttemptChange(2);
+          void playText(answer, { rate: 0.85 }).catch(() => undefined);
+          return;
+        }
+        wordPercentRef.current = outcome.matchPercent ?? 0;
+        setWordPassed(true);
+        setStep("sentence");
+        setStatus(
+          outcome.passed
+            ? `Từ khớp ${outcome.matchPercent}% — đọc cả câu cho Lyon nghe.`
+            : `${outcome.matchPercent}% — Lyon mở từ rồi. Đọc cả câu nhé.`,
+        );
         return;
       }
-      void finishAttempt(wordPassed, sentence.passed, heard, "complete");
+
+      const blended = Math.round(
+        ((wordPercentRef.current || 0) + (outcome.matchPercent ?? 0)) / 2,
+      );
+      const combined = scoreFromPercent({
+        question,
+        percent: blended,
+        transcript: result.transcript,
+        attempt,
+      });
+      if (!combined.passed && attempt === 1) {
+        playRetry();
+        setExtraHint(true);
+        setStatus(combined.feedback);
+        onAttemptChange(2);
+        void playText(fullSentence || answer, { rate: 0.9 }).catch(
+          () => undefined,
+        );
+        return;
+      }
+      finishQuestion(combined, result.transcript);
     },
   });
 
@@ -198,13 +183,12 @@ export function T2FillWord({
   }, [speech.listening, onListeningChange]);
 
   useEffect(() => {
-    finishingRef.current = false;
     resetAttemptLocal();
-    setExtraHint(attempt === 2);
+    setExtraHint(false);
     speech.reset();
     stopSpeaking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question.id, attempt]);
+  }, [question.id]);
 
   const toggleMic = () => {
     if (busy) return;
@@ -423,35 +407,6 @@ export function T2FillWord({
             </>
           )
         }
-        manualEmphasize={speech.forceManual}
-        manualDisabled={busy}
-        onManualPass={() => {
-          void finishAttempt(
-            true,
-            true,
-            speech.heardText || "(tự chấm: Đạt)",
-            "complete",
-          );
-        }}
-        onManualFail={() => {
-          const outcome = manualFail({
-            question,
-            attempt,
-            heardText: speech.heardText,
-          });
-          if (attempt === 1) {
-            playRetry();
-            setExtraHint(true);
-            setStatus(outcome.feedback);
-            onAttemptChange(2);
-            resetAttemptLocal();
-            return;
-          }
-          onComplete(outcome);
-          void playText(`The word is ${answer}. ${fullSentence}`, {
-            rate: 1,
-          }).catch(() => undefined);
-        }}
       />
     </div>
   );

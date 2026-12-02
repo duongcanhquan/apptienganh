@@ -100,7 +100,7 @@ export function useSpeechRecognition(options: Options = {}) {
         } catch {
           /* ignore */
         }
-        setError("Hết giờ — thử lại hoặc bấm Đạt/Chưa.");
+        setError("Hết giờ — bấm mic và nói lại nhé.");
         bumpFailure("timeout");
       }, listenTimeoutMs(actRef.current));
     };
@@ -180,7 +180,7 @@ export function useSpeechRecognition(options: Options = {}) {
     const recognition = recognitionRef.current;
     if (!recognition) {
       const msg =
-        "Trình duyệt không hỗ trợ mic — dùng Đạt/Chưa.";
+        "Trình duyệt này chưa nghe được mic. Hãy mở Chrome hoặc Safari rồi nói lại.";
       setError(msg);
       bumpFailure("unsupported");
       setForceManual(true);

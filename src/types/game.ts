@@ -130,6 +130,8 @@ export interface QuestionResult {
   pronunciationErrors?: string[];
   intonationScore?: number;
   fluencyWpm?: number;
+  /** 0–100, độ khớp lời nói với câu mẫu. */
+  matchPercent?: number;
   expressionLadder?: ExpressionLadder;
 }
 

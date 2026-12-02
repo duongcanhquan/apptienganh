@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       passed: l.passed,
     }));
 
-    const prompt = `Bạn là Lyon — huấn luyện viên Speak Quest cho sinh viên Việt Nam.
+    const prompt = `Bạn là Lyon — huấn luyện viên Lyon Speak cho sinh viên Việt Nam.
 Phân tích phiên làm bài và trả về báo cáo TIẾNG VIỆT.
 
 Điểm tổng: ${totalScore}/${maxScore}

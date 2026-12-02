@@ -71,6 +71,7 @@ export function M4Question() {
         pronunciationErrors: outcome.pronunciationErrors,
         intonationScore: outcome.intonationScore,
         fluencyWpm: outcome.fluencyWpm,
+        matchPercent: outcome.matchPercent,
         expressionLadder: outcome.expressionLadder,
       });
     },
@@ -79,7 +80,7 @@ export function M4Question() {
 
   const handleListening = useCallback(
     (isListening: boolean) => {
-      if (isListening) setLyon("listening", "Lyon đang nghe bạn…");
+      if (isListening) setLyon("listening", "Suỵt… Lyon đang vểnh tai nghe bạn nè.");
     },
     [setLyon],
   );

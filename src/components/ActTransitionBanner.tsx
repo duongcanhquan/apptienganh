@@ -103,7 +103,7 @@ export function ActTransitionBanner({
               {MISSION[act]}
             </p>
             <div className="mt-3 scale-90">
-              <LyonMascot state="celebrate" message="Cùng chiến nào!" size="sm" />
+              <LyonMascot state="celebrate" message="Bờm dựng hết cỡ — chương mới, nói cho Lyon nghe!" size="sm" />
             </div>
           </motion.div>
         </motion.div>

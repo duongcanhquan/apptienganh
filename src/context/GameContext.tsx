@@ -93,7 +93,7 @@ const initialState: InternalState = {
   micReady: false,
   cameraReady: false,
   lyonMood: "idle",
-  lyonSpeech: "Chào bạn! Mình là Lyon — sẵn sàng Speak Quest V4.0 chưa?",
+  lyonSpeech: "Chào bạn! Lyon đây — bờm đã chải, mic đã nóng. Vào Lyon Speak chứ?",
   aiReport: null,
   aiReportLoading: false,
   boons: emptyBoons(),
@@ -330,7 +330,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       shields: prev.shields,
       comboStreak: prev.comboStreak,
       feverMode: prev.comboStreak >= 3,
-      lyonSpeech: "Bạn đã thoát phiên chơi. Có thể bắt đầu lại bất cứ lúc nào!",
+      lyonSpeech: "Thoát rồi à? Lyon ngồi vẫy đuôi ở sảnh, quay lại khi nào cũng được!",
     }));
   }, []);
 
@@ -340,7 +340,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       ...s,
       picking: true,
       lyonMood: "thinking",
-      lyonSpeech: "Lyon đang chọn đề thông minh…",
+      lyonSpeech: "Lyon đang lục cặp tìm câu hay… đừng chớp mắt!",
     }));
 
     const picked = pickQuestions({
@@ -361,7 +361,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         screen: "M3",
         lyonMood: "encourage",
         lyonSpeech:
-          "Chưa chọn được đề phù hợp. Hãy đổi chuyên ngành / độ khó hoặc bấm Vào trận lại.",
+          "Ối, cặp của Lyon hết câu vừa ý. Đổi chuyên ngành hoặc độ khó rồi bấm Vào trận lại nhé!",
       }));
       return;
     }
@@ -380,7 +380,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       lyonMood: s.feverMode ? "fever" : "idle",
       lyonSpeech:
         picked.questions.length < 4
-          ? `Chương này có ${picked.questions.length}/4 câu (đã nới bộ lọc). Cố lên!`
+          ? `Chương này Lyon gom được ${picked.questions.length}/4 câu. Ít mà chất, cố lên!`
           : ROUND_INTRO[s.currentRound],
     }));
   }, []);
@@ -596,7 +596,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             roundResult,
           ],
           lyonMood: "celebrate",
-          lyonSpeech: "Chương hoàn thành! Chơi tiếp hay xem tổng kết?",
+          lyonSpeech: "Hết chương! Lyon đang thở. Chơi tiếp hay xem Lyon khoe điểm?",
         };
       }
 
@@ -619,7 +619,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       ...s,
       aiReportLoading: true,
       lyonMood: "thinking",
-      lyonSpeech: "Lyon đang viết báo cáo đánh giá…",
+      lyonSpeech: "Lyon đang cầm bút đỏ viết phiếu… đừng giật bút!",
     }));
     try {
       const totals = totalFromRounds(prev.roundResults);
@@ -639,7 +639,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         aiReport: data,
         aiReportLoading: false,
         lyonMood: "celebrate",
-        lyonSpeech: "Báo cáo đã sẵn sàng!",
+        lyonSpeech: "Phiếu xong! Lyon đóng dấu móng vuốt rồi đấy.",
       }));
     } catch {
       setState((s) => ({
@@ -652,7 +652,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
             "Chú ý trọng âm từ dài.",
             "Luyện nói câu hoàn chỉnh mỗi ngày.",
           ],
-          roadmap: "Chơi lại Speak Quest 3 lần/tuần, tăng dần chế độ Câu dài.",
+          roadmap: "Chơi lại Lyon Speak 3 lần/tuần, tăng dần chế độ Câu dài.",
           weakWords: [],
         },
         lyonMood: "encourage",
@@ -686,7 +686,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       showBoonSelect: true,
       boonOffer: drawBoonOffer(Date.now() + s.currentRound * 97),
       lyonMood: "thinking",
-      lyonSpeech: "Chọn một thẻ năng lực trước khi sang chương mới!",
+      lyonSpeech: "Úi, ba thẻ lóe sáng! Chọn một siêu năng lực rồi Lyon mới cho qua.",
     }));
   }, [goSummary]);
 
@@ -756,7 +756,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       pendingBadge: null,
       screen: "M3",
       currentRound: 1,
-      lyonSpeech: "Lượt mới — không trùng câu đã hỏi trong phiên này!",
+      lyonSpeech: "Lượt mới! Lyon hứa không hỏi lại câu vừa rồi.",
     }));
   }, []);
 
@@ -764,7 +764,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     clearSession();
     setState({
       ...initialState,
-      lyonSpeech: "Phiên mới! Ngân hàng 240 câu đã được làm mới.",
+      lyonSpeech: "Phiên mới tinh! Lyon lắc cặp, câu cũ biến mất.",
     });
   }, []);
 
@@ -818,7 +818,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         powerUps: { ...s.powerUps, swap: false },
         attempt: 1,
         lyonMood: "encourage",
-        lyonSpeech: "Đã đổi câu mới cho bạn!",
+        lyonSpeech: "Đổi câu rồi! Câu này Lyon thấy hợp tai hơn.",
       };
     });
     return replacement;

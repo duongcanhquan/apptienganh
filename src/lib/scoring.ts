@@ -16,10 +16,10 @@ export const ROUND_LEVEL: Record<RoundNumber, string> = {
 };
 
 export const ROUND_INTRO: Record<RoundNumber, string> = {
-  1: "Chương 1 — Cổng Khởi Động: nghe IPA và đọc lại từ / câu dài!",
-  2: "Chương 2 — Tháp Nhịp Điệu: nhấn đúng trọng âm các âm tiết!",
-  3: "Chương 3 — Phòng Giải Mã: điền từ ngữ cảnh rồi đọc cả câu!",
-  4: "Chương 4 — Đấu Trường Studio: nhập vai và giao tiếp tự nhiên!",
+  1: "Cổng Khởi Động mở rồi! Nghe Lyon một cái, rồi nhái lại cho mượt nhé.",
+  2: "Tháp Nhịp Điệu đây. Nhấn đúng chỗ vàng là Lyon gật đầu lia lịa.",
+  3: "Phòng Giải Mã! Nói cả câu, Lyon chấm % ngay — đủ ngon là qua.",
+  4: "Đấu Trường Studio. Nhập vai đi, nói thật tự nhiên, Lyon đang vểnh tai.",
 };
 
 export function calcGrade(score: number, maxScore: number): Grade {

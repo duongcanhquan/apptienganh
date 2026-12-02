@@ -556,7 +556,7 @@ export function M0Home() {
 
       <Modal
         open={showGuide}
-        title="Hướng dẫn Speak Quest V4.0"
+        title="Hướng dẫn Lyon Speak"
         onClose={closeGuide}
         actions={
           <Button onClick={closeGuide} className="w-full sm:w-auto">
@@ -567,8 +567,8 @@ export function M0Home() {
         <ul className="list-disc space-y-2 pl-5 text-left text-sm text-[#475569]">
           <li>Không đăng nhập — tiến trình lưu sessionStorage (mất khi đóng tab).</li>
           <li>Mã đề lớp 4 số: cùng mã → cùng 16 câu trên mọi máy trong lớp.</li>
-          <li>Chấm điểm lai: điểm cục bộ tức thì + Gemini bổ sung âm vị/ngữ điệu.</li>
-          <li>Mic lỗi ×2 sẽ nổi bật nút Tự chấm dự phòng.</li>
+          <li>Nói vào mic là Lyon chấm % ngay. Từ 60% thì qua câu, dưới 60% được nói lại một lần.</li>
+          <li>Điểm câu = % khớp × điểm tối đa. Lần nói lại chỉ còn một nửa số điểm đó.</li>
           <li>Giảng viên tra cứu mã SQ-VMH-XXXX ở nút “Tra cứu Mã Phiếu”.</li>
         </ul>
       </Modal>

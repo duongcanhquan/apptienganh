@@ -13,6 +13,7 @@ import { includesWord, sentenceMatchRatio } from "@/lib/pronunciation";
 import {
   finalizeRound4,
   scoreRound4Step3,
+  scoreSpokenAttempt,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { playRetry } from "@/lib/sfx";
@@ -21,10 +22,7 @@ import type { BankQuestion, LyonMood } from "@/types/game";
 import { QUESTION_TYPE_LABELS } from "@/types/game";
 import { FlipTipCard } from "@/components/FlipTipCard";
 import { HoldItOverlay } from "@/components/HoldItOverlay";
-import {
-  PartnerTrustMeter,
-  trustDeltaFromTranscript,
-} from "@/components/PartnerTrustMeter";
+import { PartnerTrustMeter } from "@/components/PartnerTrustMeter";
 import { PowerUpBar } from "@/components/PowerUpBar";
 import { StudioCameraHud } from "@/components/StudioCameraHud";
 import { useGame } from "@/context/GameContext";
@@ -32,8 +30,6 @@ import { MicRecorder } from "@/lib/micRecorder";
 import { pickSupportedVideoMime } from "@/lib/mediaHardware";
 import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
 import { stopMediaStream } from "@/lib/performanceAndHardware";
-import { evaluateAudioClip } from "@/lib/recordAudio";
-import { sentenceMatchScore } from "@/lib/speechMatcher";
 
 type Step = 1 | 2 | 3;
 
@@ -86,16 +82,14 @@ export function T3TalkRetry({
     boons,
     partnerTrust,
     topic,
-    adjustPartnerTrust,
-    pushIntonation,
   } = useGame();
   const [step, setStep] = useState<Step>(1);
-  const [busy, setBusy] = useState(false);
+  const [busy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [step3Attempt, setStep3Attempt] = useState<1 | 2>(1);
   const [bestStep3, setBestStep3] = useState(0);
-  const [evaluation, setEvaluation] = useState<EvaluatePayload | null>(null);
-  const [userTranscript, setUserTranscript] = useState("");
+  const [evaluation] = useState<EvaluatePayload | null>(null);
+  const [userTranscript] = useState("");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [showFormula, setShowFormula] = useState(false);
@@ -153,13 +147,13 @@ export function T3TalkRetry({
         setCameraError(null);
       } catch {
         setCameraError(
-          "Không mở được camera — vẫn có thể nói vào mic và tự chấm.",
+          "Không mở được camera — cứ nói vào mic, Lyon vẫn chấm % được.",
         );
       }
     }
 
     void openCamera();
-    onLyonMessage?.("idle", "Answer my question. Use the hint words!");
+    onLyonMessage?.("idle", "Tới lượt bạn nhập vai! Nhìn gợi ý rồi nói, Lyon đang chờ.");
 
     return () => {
       cancelled = true;
@@ -222,103 +216,6 @@ export function T3TalkRetry({
     }
   }, []);
 
-  const runEvaluation = useCallback(
-    async (transcript: string, clipUrl: string | null, manualFull = false) => {
-      // Optimistic local score @ 0ms — Lyon reacts instantly
-      const localRatio = Math.max(
-        sentenceMatchScore(sample || ask, transcript),
-        hints.some((h) =>
-          transcript.toLowerCase().includes(h.toLowerCase()),
-        )
-          ? 0.55
-          : 0,
-      );
-      const words = transcript.trim().split(/\s+/).filter(Boolean).length;
-      let localStep1 = Math.round(localRatio * 18);
-      if (words >= 6) localStep1 = Math.min(25, localStep1 + 4);
-      if (hints.some((h) => transcript.toLowerCase().includes(h.toLowerCase()))) {
-        localStep1 = Math.min(25, localStep1 + 3);
-      }
-      if (manualFull) localStep1 = 25;
-      const optimistic: EvaluatePayload = {
-        step1Score: localStep1,
-        weakWords: [],
-        correctedSentence: sample || transcript,
-        lyonFeedback:
-          localStep1 >= 15
-            ? "Solid answer! Let’s polish the expression ladder."
-            : "Good effort — here is a clearer version.",
-        userSaid: transcript,
-        grammarFixed: sample || transcript,
-        nativeProVersion: sample || transcript,
-        nativeWhy: "Đang tải phiên bản bản xứ…",
-        expressionLadder: {
-          userSaid: transcript,
-          grammarFixed: sample || transcript,
-          nativeProVersion: sample || transcript,
-          nativeWhy: "Đang tải phiên bản bản xứ…",
-        },
-      };
-      setEvaluation(optimistic);
-      setUserTranscript(transcript);
-      setStep(2);
-      setBusy(false);
-      setStatus("Đang chấm…");
-      onLyonMessage?.(
-        localStep1 >= 15 ? "happy" : "encourage",
-        optimistic.lyonFeedback,
-      );
-      void clipUrl;
-
-      try {
-        const res = await fetch("/api/evaluate-r4", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            question: ask,
-            hints,
-            sampleAnswer: sample,
-            userTranscript: transcript,
-          }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as EvaluatePayload;
-        const ladder = data.expressionLadder ?? {
-          userSaid: data.userSaid || transcript,
-          grammarFixed: data.grammarFixed || data.correctedSentence,
-          nativeProVersion: data.nativeProVersion || data.correctedSentence,
-          nativeWhy: data.nativeWhy,
-        };
-        const merged: EvaluatePayload = {
-          ...data,
-          step1Score: manualFull ? 25 : data.step1Score,
-          expressionLadder: ladder,
-          correctedSentence:
-            data.grammarFixed || data.correctedSentence || sample,
-        };
-        setEvaluation(merged);
-        setStatus(null);
-        onLyonMessage?.("encourage", data.lyonFeedback);
-
-        stopSpeaking();
-        for (const w of (data.weakWords ?? []).slice(0, 2)) {
-          await playText(w, { rate: 0.85 }).catch(() => undefined);
-        }
-        await playText(merged.correctedSentence, { rate: 0.95 }).catch(
-          () => undefined,
-        );
-      } catch (err) {
-        console.error(err);
-        setStatus("AI lỗi — luyện câu mẫu.");
-        onLyonMessage?.(
-          "encourage",
-          "Let’s practice this model sentence.",
-        );
-      }
-    },
-    [ask, hints, onLyonMessage, sample],
-  );
-
   const completeRound4 = useCallback(
     (step3Score: number, heard: string, feedback: string) => {
       if (finishingRef.current || !evaluation) return;
@@ -356,52 +253,6 @@ export function T3TalkRetry({
     [evaluation, onComplete, userTranscript, videoUrl],
   );
 
-  const handleStep1Final = useCallback(
-    async (transcript: string, manualFull = false) => {
-      const clip = await stopRecording();
-      setUserTranscript(transcript);
-      adjustPartnerTrust(
-        trustDeltaFromTranscript(
-          transcript,
-          question.upgradeVocab,
-          hints,
-        ),
-      );
-      // Background audio enrich — do not block Expression Ladder
-      void (async () => {
-        const audioClip = await audioRecRef.current.stop();
-        if (!audioClip) return;
-        const audio = await evaluateAudioClip({
-          audioBase64: audioClip.base64,
-          mimeType: audioClip.mimeType,
-          expectedText: sample || ask,
-          act: 4,
-        });
-        if (!audio?.listened) return;
-        pushIntonation(audio.intonationScore);
-        if (audio.criticalError) {
-          setHoldIt({
-            errors: audio.pronunciationErrors,
-            feedbackVi: audio.feedbackVi,
-            highlight: audio.improvedSentence,
-          });
-          adjustPartnerTrust(-8);
-        }
-      })();
-      await runEvaluation(transcript, clip, manualFull);
-    },
-    [
-      adjustPartnerTrust,
-      ask,
-      hints,
-      pushIntonation,
-      question.upgradeVocab,
-      runEvaluation,
-      sample,
-      stopRecording,
-    ],
-  );
-
   const handleStep3Final = useCallback(
     (transcript: string) => {
       if (!evaluation) return;
@@ -430,7 +281,7 @@ export function T3TalkRetry({
       setStatus(`Khớp ${(ratio * 100).toFixed(0)}% — đọc lại lần 2.`);
       onLyonMessage?.(
         "encourage",
-        "Almost! Listen again, then repeat the whole sentence.",
+        "Suýt rồi! Nghe Lyon đọc một lần, rồi nói lại cả câu nhé.",
       );
       void playText(evaluation.correctedSentence, { rate: 0.75 });
     },
@@ -448,7 +299,31 @@ export function T3TalkRetry({
     act: 4,
     onFinal: (result) => {
       if (step === 1) {
-        void handleStep1Final(result.transcript);
+        void stopRecording();
+        const expected = sample || ask;
+        const outcome = scoreSpokenAttempt({
+          question,
+          expected,
+          transcript: result.transcript,
+          attempt: step3Attempt,
+        });
+        if (!outcome.passed && step3Attempt === 1) {
+          playRetry();
+          setStep3Attempt(2);
+          setStatus(outcome.feedback);
+          onLyonMessage?.("encourage", outcome.feedback);
+          void playText(expected, { rate: 0.85 }).catch(() => undefined);
+          return;
+        }
+        onComplete({
+          ...outcome,
+          userTranscript: result.transcript,
+          expressionLadder: {
+            userSaid: result.transcript,
+            grammarFixed: expected,
+            nativeProVersion: sample || expected,
+          },
+        });
       } else if (step === 3) {
         handleStep3Final(result.transcript);
       }
@@ -485,7 +360,7 @@ export function T3TalkRetry({
     ) {
       void audioRecRef.current.start();
     }
-    onLyonMessage?.("listening", "I’m listening…");
+    onLyonMessage?.("listening", "Suỵt… Lyon đang vểnh tai nghe bạn nè.");
     speech.start();
   };
 
@@ -497,7 +372,7 @@ export function T3TalkRetry({
     setStatus(null);
     onLyonMessage?.(
       "idle",
-      "Now read the corrected sentence out loud. This step is required!",
+      "Đọc lại câu Lyon vừa sửa. Lần này nói rõ, Lyon ghi % liền!",
     );
     await playText(evaluation.correctedSentence, { rate: 0.9 }).catch(
       () => undefined,
@@ -515,45 +390,6 @@ export function T3TalkRetry({
     step === 3
       ? evaluation?.correctedSentence || sample || ask
       : sample || ask;
-
-  const onManualPass = () => {
-    if (step === 1) {
-      const fake =
-        sample || `I usually practice English with friends at weekends.`;
-      void handleStep1Final(fake, true);
-      return;
-    }
-    if (step === 2) {
-      void goToStep3();
-      return;
-    }
-    completeRound4(
-      15,
-      evaluation?.correctedSentence ?? "(tự chấm)",
-      "Much better! Your pronunciation improved.",
-    );
-  };
-
-  const onManualFail = () => {
-    if (step === 1) {
-      playRetry();
-      void handleStep1Final("I like it.");
-      return;
-    }
-    if (step === 3) {
-      if (step3Attempt === 1) {
-        playRetry();
-        setStep3Attempt(2);
-        setStatus("Thử đọc lại lần 2.");
-        return;
-      }
-      completeRound4(
-        Math.max(bestStep3, 5),
-        speech.heardText || "(tự chấm)",
-        "Keep practicing — here’s your score.",
-      );
-    }
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -839,10 +675,6 @@ export function T3TalkRetry({
             </>
           )
         }
-        manualEmphasize={speech.forceManual}
-        manualDisabled={busy}
-        onManualPass={onManualPass}
-        onManualFail={onManualFail}
       />
 
       <HoldItOverlay

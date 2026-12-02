@@ -37,7 +37,14 @@ export function M5QuestionResult() {
   const stars = lastQuestionResult?.stars ?? 0;
   const isRound4 = currentRound === 4;
   const videoUrl = lastQuestionResult?.videoUrl;
-  const passed = (lastQuestionResult?.score ?? 0) > 0;
+  const matchPercent =
+    lastQuestionResult?.matchPercent ??
+    (lastQuestionResult?.maxScore
+      ? Math.round(
+          ((lastQuestionResult.score ?? 0) / lastQuestionResult.maxScore) * 100,
+        )
+      : 0);
+  const passed = matchPercent >= 60;
   const tip =
     currentQuestion?.pronunciationTip ||
     currentQuestion?.grammarNote ||
@@ -98,7 +105,7 @@ export function M5QuestionResult() {
               ) : (
                 <X className="h-4 w-4" aria-hidden />
               )}
-              {passed ? "Đạt" : "Chưa đạt"}
+              {matchPercent}% khớp
             </p>
             <FeedbackStars count={stars} compact />
             <p className="font-display text-xl font-black text-[#10B981] md:text-2xl">

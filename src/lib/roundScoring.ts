@@ -4,7 +4,11 @@ import {
   includesWord,
   sentenceMatchRatio,
 } from "@/lib/pronunciation";
+import { matchesTargetWord, sentenceMatchScore, speechTokens, stringSimilarity } from "@/lib/speechMatcher";
 import { starsFromRatio } from "@/lib/scoring";
+
+/** Ngưỡng để qua câu. Dưới mức này được nói lại một lần. */
+export const AUTO_PASS_PERCENT = 60;
 
 export const ROUND1_CONFIDENCE = 0.6;
 export const ROUND2_CONFIDENCE = 0.7;
@@ -45,6 +49,8 @@ export type ScoreOutcome = {
   pronunciationErrors?: string[];
   intonationScore?: number;
   fluencyWpm?: number;
+  /** 0–100, độ khớp lời nói với câu mẫu. */
+  matchPercent?: number;
   expressionLadder?: {
     userSaid: string;
     grammarFixed: string;
@@ -52,6 +58,96 @@ export type ScoreOutcome = {
     nativeWhy?: string;
   };
 };
+
+/** 0–100. Từ ngắn lấy độ giống tốt nhất; câu dài lấy độ khớp cả câu. */
+export function spokenMatchPercent(expected: string, transcript: string): number {
+  const want = expected.trim();
+  const heard = transcript.trim();
+  if (!want || !heard) return 0;
+  const targetWords = want.split(/\s+/).filter(Boolean);
+  if (targetWords.length <= 2) {
+    if (matchesTargetWord(heard, want)) return 100;
+    let best = stringSimilarity(heard, want);
+    for (const token of speechTokens(heard)) {
+      best = Math.max(best, stringSimilarity(token, want));
+    }
+    return Math.round(Math.max(0, Math.min(1, best)) * 100);
+  }
+  return Math.round(
+    Math.max(0, Math.min(1, sentenceMatchScore(want, heard))) * 100,
+  );
+}
+
+export function lyonScoreLine(
+  percent: number,
+  attempt: AttemptNumber,
+  passed: boolean,
+): string {
+  if (percent >= 90) {
+    return `Đúng ${percent}%! Lyon muốn nhảy tưng tưng đến rụng bờm.`;
+  }
+  if (passed) {
+    return `Lyon chấm ${percent}% — ngon lành, qua câu tiếp thôi!`;
+  }
+  if (attempt === 1) {
+    return `Mới ${percent}% thôi. Nghe Lyon một nhịp rồi nói lại nhé!`;
+  }
+  return `${percent}% — Lyon ghi sổ câu này, mình sang câu khác.`;
+}
+
+function pointsFromPercent(
+  maxScore: number,
+  percent: number,
+  attempt: AttemptNumber,
+) {
+  const rawScore = Math.round((maxScore * percent) / 100);
+  const passed = percent >= AUTO_PASS_PERCENT;
+  const { score, stars } = applyAttemptMultiplier(rawScore, maxScore, attempt);
+  return { rawScore, score, stars, passed };
+}
+
+/** Chấm ngay theo % khớp. Đủ ngưỡng thì qua; chưa đủ thì làm lại. */
+export function scoreSpokenAttempt(params: {
+  question: Question;
+  expected: string;
+  transcript: string;
+  attempt: AttemptNumber;
+}): ScoreOutcome {
+  const percent = spokenMatchPercent(params.expected, params.transcript);
+  return scoreFromPercent({
+    question: params.question,
+    percent,
+    transcript: params.transcript,
+    attempt: params.attempt,
+  });
+}
+
+/** Ghi điểm khi % đã tính sẵn (ví dụ trung bình từ + câu). */
+export function scoreFromPercent(params: {
+  question: Question;
+  percent: number;
+  transcript: string;
+  attempt: AttemptNumber;
+}): ScoreOutcome {
+  const percent = Math.max(0, Math.min(100, Math.round(params.percent)));
+  const maxScore = params.question.points;
+  const { rawScore, score, stars, passed } = pointsFromPercent(
+    maxScore,
+    percent,
+    params.attempt,
+  );
+  return {
+    passed,
+    rawScore,
+    maxScore,
+    score,
+    stars,
+    matchPercent: percent,
+    heardText: params.transcript || "—",
+    feedback: lyonScoreLine(percent, params.attempt, passed),
+    detail: `Khớp ${percent}%`,
+  };
+}
 
 function applyAttemptMultiplier(
   rawScore: number,
@@ -74,46 +170,8 @@ export function scoreRound1or2(params: {
 }): ScoreOutcome {
   const { question, transcript, confidence, attempt } = params;
   const expected = question.word ?? "";
-  const maxScore = question.points;
-  const threshold =
-    question.round === 2 ? ROUND2_CONFIDENCE : ROUND1_CONFIDENCE;
-  const wordOk = includesWord(transcript, expected);
-  const confOk = confidenceAllows(confidence, threshold);
-  const passed = wordOk && confOk;
-
-  if (passed) {
-    const { score, stars } = applyAttemptMultiplier(maxScore, maxScore, attempt);
-    return {
-      passed: true,
-      rawScore: maxScore,
-      maxScore,
-      score,
-      stars,
-      heardText: transcript,
-      feedback:
-        question.round === 2
-          ? "Roar-some pronunciation!"
-          : "Great job!",
-    };
-  }
-
-  const reason = !wordOk
-    ? `Chưa khớp từ “${expected}”.`
-    : `Độ tin cậy ${(confidence * 100).toFixed(0)}% < ${(threshold * 100).toFixed(0)}%.`;
-
-  return {
-    passed: false,
-    rawScore: 0,
-    maxScore,
-    score: 0,
-    stars: 0,
-    heardText: transcript || "—",
-    feedback:
-      attempt === 1
-        ? "Almost! Listen again."
-        : "Not quite. Here’s the model again.",
-    detail: reason,
-  };
+  void confidence;
+  return scoreSpokenAttempt({ question, expected, transcript, attempt });
 }
 
 export function scoreShadowing(params: {
@@ -123,31 +181,13 @@ export function scoreShadowing(params: {
   confidence: number;
   attempt: AttemptNumber;
 }): ScoreOutcome {
-  const ratio = sentenceMatchRatio(params.expected, params.transcript);
-  const passed =
-    ratio >= SHADOW_SENTENCE_RATIO &&
-    confidenceAllows(params.confidence, ROUND1_CONFIDENCE);
-  const maxScore = params.question.points;
-  const rawScore = passed ? maxScore : 0;
-  const { score, stars } = applyAttemptMultiplier(
-    rawScore,
-    maxScore,
-    params.attempt,
-  );
-  return {
-    passed,
-    rawScore,
-    maxScore,
-    score,
-    stars,
-    heardText: params.transcript || "—",
-    feedback: passed
-      ? "Shadowing tốt! Nối âm khá mượt."
-      : params.attempt === 1
-        ? "Thử lại — đọc chậm theo nhịp câu dài."
-        : "Gần rồi — nghe mẫu và luyện thêm nhé.",
-    detail: `Khớp câu ${Math.round(ratio * 100)}%`,
-  };
+  void params.confidence;
+  return scoreSpokenAttempt({
+    question: params.question,
+    expected: params.expected,
+    transcript: params.transcript,
+    attempt: params.attempt,
+  });
 }
 
 export function scoreRound3Word(params: {

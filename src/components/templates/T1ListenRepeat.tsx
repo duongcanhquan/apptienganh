@@ -20,8 +20,6 @@ import { MicRecorder } from "@/lib/micRecorder";
 import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
 import {
-  manualFail,
-  manualPass,
   scoreRound1or2,
   scoreShadowing,
   type ScoreOutcome,
@@ -614,22 +612,6 @@ export function T1ListenRepeat({
             </>
           )
         }
-        manualEmphasize={speech.forceManual}
-        manualDisabled={busy}
-        onManualPass={() => {
-          void finish(
-            manualPass({ question, attempt, heardText: speech.heardText }),
-            "complete",
-          );
-        }}
-        onManualFail={() => {
-          const outcome = manualFail({
-            question,
-            attempt,
-            heardText: speech.heardText,
-          });
-          void finish(outcome, attempt === 1 ? "retry" : "complete");
-        }}
       />
 
       <HoldItOverlay

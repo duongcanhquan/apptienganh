@@ -24,9 +24,9 @@ const notoSans = Noto_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Speak Quest | Cao đẳng Việt Mỹ Hà Nội",
+  title: "Lyon Speak | Cao đẳng Việt Mỹ Hà Nội",
   description:
-    "Mini game luyện nói tiếng Anh tương tác qua micro và camera — Speak Quest · Thành viên Tập đoàn Giáo dục EQuest",
+    "Mini game luyện nói tiếng Anh tương tác qua micro và camera — Lyon Speak · Thành viên Tập đoàn Giáo dục EQuest",
   icons: {
     icon: [{ url: "/brand/equest-clear.png", type: "image/png" }],
     apple: [{ url: "/brand/vietmy-clear.png", type: "image/png" }],
