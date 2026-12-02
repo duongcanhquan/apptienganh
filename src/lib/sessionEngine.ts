@@ -13,6 +13,7 @@ import {
   normalizeClassroomSeed,
   seededShuffle,
 } from "@/lib/seededRandom";
+import { speechTokens } from "@/lib/speechMatcher";
 import type {
   ActNumber,
   BankQuestion,
@@ -417,15 +418,29 @@ export function extractWrongWords(
   transcript: string,
   max = 6,
 ): string[] {
-  const norm = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^a-z0-9\s']/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length > 2);
+  // Use speechTokens so CJK scripts are kept (old ASCII-only strip wiped JA/ZH/KO).
+  const expTokens = speechTokens(expected);
+  const heardTokens = speechTokens(transcript);
+  if (!expTokens.length) return [];
 
-  const exp = new Set(norm(expected));
-  const heard = norm(transcript);
+  if (isCjkLocale() || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(expected)) {
+    const heardSet = new Set(heardTokens);
+    const missed: string[] = [];
+    let run = "";
+    for (const ch of expTokens) {
+      if (!heardSet.has(ch)) {
+        run += ch;
+      } else if (run) {
+        missed.push(run);
+        run = "";
+      }
+    }
+    if (run) missed.push(run);
+    return missed.filter(Boolean).slice(0, max);
+  }
+
+  const exp = new Set(expTokens.filter((w) => w.length > 2));
+  const heard = heardTokens.filter((w) => w.length > 2);
   const wrong = heard.filter((w) => !exp.has(w));
   const missed = [...exp].filter((w) => !heard.includes(w));
   return [...new Set([...wrong.slice(0, 3), ...missed.slice(0, 3)])].slice(

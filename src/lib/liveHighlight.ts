@@ -1,4 +1,9 @@
-import { normalizeSpeechText, speechTokens, stringSimilarity } from "@/lib/speechMatcher";
+import {
+  isCjkText,
+  normalizeSpeechText,
+  speechTokens,
+  stringSimilarity,
+} from "@/lib/speechMatcher";
 
 /** Which reference tokens are already matched by the live/interim transcript. */
 export function matchedTokenMask(
@@ -21,8 +26,14 @@ export function matchedTokenMask(
   });
 }
 
-/** Split display text into word tokens preserving original casing for UI. */
+/**
+ * Display tokens aligned with speechTokens / matchedTokenMask.
+ * EN keeps original casing by space; CJK uses character units.
+ */
 export function displayWords(text: string): string[] {
+  if (isCjkText(text)) {
+    return speechTokens(text);
+  }
   return text.trim().split(/\s+/).filter(Boolean);
 }
 

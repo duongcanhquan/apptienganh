@@ -155,6 +155,7 @@ export function T3TalkRetry({
       }
     }
 
+    finishingRef.current = false;
     void openCamera();
     onLyonMessage?.("idle", "Tới lượt bạn nhập vai! Nhìn gợi ý rồi nói, Lyon đang chờ.");
 
@@ -288,13 +289,17 @@ export function T3TalkRetry({
         "encourage",
         "Suýt rồi! Nghe Lyon đọc một lần, rồi nói lại cả câu nhé.",
       );
-      void playText(evaluation.correctedSentence, { rate: 0.75 });
+      void playText(evaluation.correctedSentence, {
+        rate: 0.75,
+        locale: practiceLocale,
+      });
     },
     [
       bestStep3,
       completeRound4,
       evaluation,
       onLyonMessage,
+      practiceLocale,
       step3Attempt,
     ],
   );
@@ -308,6 +313,7 @@ export function T3TalkRetry({
         : evaluation?.correctedSentence || sample || ask,
     onFinal: (result) => {
       if (step === 1) {
+        if (finishingRef.current) return;
         void stopRecording();
         const expected = sample || ask;
         const outcome = scoreSpokenAttempt({
@@ -321,9 +327,13 @@ export function T3TalkRetry({
           setStep3Attempt((step3Attempt + 1) as 1 | 2 | 3);
           setStatus(outcome.feedback);
           onLyonMessage?.("encourage", outcome.feedback);
-          void playText(expected, { rate: 0.85 }).catch(() => undefined);
+          void playText(expected, {
+            rate: 0.85,
+            locale: practiceLocale,
+          }).catch(() => undefined);
           return;
         }
+        finishingRef.current = true;
         onComplete({
           ...outcome,
           userTranscript: result.transcript,
@@ -383,9 +393,11 @@ export function T3TalkRetry({
       "idle",
       "Đọc lại câu Lyon vừa sửa. Lần này nói rõ, Lyon ghi % liền!",
     );
-    await playText(evaluation.correctedSentence, { rate: 0.9 }).catch(
-      () => undefined,
-    );
+    finishingRef.current = false;
+    await playText(evaluation.correctedSentence, {
+      rate: 0.9,
+      locale: practiceLocale,
+    }).catch(() => undefined);
   };
 
   const liveText = speech.heardText || userTranscript;
@@ -412,6 +424,7 @@ export function T3TalkRetry({
             if (!spendSlowMo()) return;
             void playText(evaluation?.correctedSentence || sample || ask, {
               rate: 0.65,
+              locale: practiceLocale,
             });
           }}
           onTip={() => {
@@ -694,7 +707,10 @@ export function T3TalkRetry({
         highlight={holdIt?.highlight}
         onRetry={() => {
           setHoldIt(null);
-          void playText(sample || ask, { rate: 0.7 });
+          void playText(sample || ask, {
+            rate: 0.7,
+            locale: practiceLocale,
+          });
         }}
       />
     </div>

@@ -117,7 +117,9 @@ export function T1ListenRepeat({
         setStatus(withWrong.feedback);
         onAttemptChange(attempt < 3 ? ((attempt + 1) as 1 | 2 | 3) : 3);
         const rate = slowRef.current || isRound2 ? 0.65 : 0.85;
-        await playText(speakTarget, { rate }).catch(() => undefined);
+        await playText(speakTarget, { rate, locale: practiceLocale }).catch(
+          () => undefined,
+        );
         finishingRef.current = false;
         setBusy(false);
         return;
@@ -127,7 +129,7 @@ export function T1ListenRepeat({
       finishingRef.current = false;
       setBusy(false);
     },
-    [attempt, isRound2, onAttemptChange, onComplete, speakTarget],
+    [attempt, isRound2, onAttemptChange, onComplete, practiceLocale, speakTarget],
   );
 
   /** V4 Optimistic Hybrid: local score @ 0ms, Gemini enriches in background. */
@@ -630,7 +632,7 @@ export function T1ListenRepeat({
           setHoldIt(null);
           pendingOutcomeRef.current = null;
           finishingRef.current = false;
-          void playText(speakTarget, { rate: 0.65 });
+          void playText(speakTarget, { rate: 0.65, locale: practiceLocale });
         }}
       />
     </div>

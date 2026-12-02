@@ -1,6 +1,7 @@
 "use client";
 
 import { displayWords, matchedTokenMask } from "@/lib/liveHighlight";
+import { isCjkText } from "@/lib/speechMatcher";
 
 type Props = {
   /** Expected prompt / keywords sentence */
@@ -11,6 +12,10 @@ type Props = {
   /** Show `|` between thought groups when provided */
   groups?: string[];
 };
+
+function joiner(text: string): string {
+  return isCjkText(text) ? "" : " ";
+}
 
 export function LivePromptHighlight({
   text,
@@ -31,6 +36,7 @@ export function LivePromptHighlight({
         {groups.map((g, gi) => {
           const words = displayWords(g);
           const start = starts[gi] ?? 0;
+          const gap = joiner(g);
           return (
             <span key={gi}>
               {words.map((w, wi) => {
@@ -45,7 +51,7 @@ export function LivePromptHighlight({
                     }
                   >
                     {w}
-                    {wi < words.length - 1 ? " " : ""}
+                    {wi < words.length - 1 ? gap : ""}
                   </span>
                 );
               })}
@@ -61,6 +67,7 @@ export function LivePromptHighlight({
 
   const words = displayWords(text);
   const mask = matchedTokenMask(text, heard);
+  const gap = joiner(text);
   return (
     <p className={`leading-relaxed ${className}`}>
       {words.map((w, i) => (
@@ -73,7 +80,7 @@ export function LivePromptHighlight({
           }
         >
           {w}
-          {i < words.length - 1 ? " " : ""}
+          {i < words.length - 1 ? gap : ""}
         </span>
       ))}
     </p>

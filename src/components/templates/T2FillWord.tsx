@@ -87,12 +87,14 @@ export function T2FillWord({
   const [status, setStatus] = useState<string | null>(null);
   const [extraHint, setExtraHint] = useState(false);
   const wordPercentRef = useRef(0);
+  const scoringLockRef = useRef(false);
 
   const resetAttemptLocal = useCallback(() => {
     setStep("word");
     setWordPassed(false);
     setStatus(null);
     wordPercentRef.current = 0;
+    scoringLockRef.current = false;
   }, []);
 
   const finishQuestion = useCallback(
@@ -102,9 +104,19 @@ export function T2FillWord({
           (outcome.passed ? 10 : -4),
       );
       onComplete(outcome);
-      void playText(fullSentence || answer, { rate: 1 }).catch(() => undefined);
+      void playText(fullSentence || answer, {
+        rate: 1,
+        locale: practiceLocale,
+      }).catch(() => undefined);
     },
-    [adjustPartnerTrust, answer, fullSentence, onComplete, question.keywords],
+    [
+      adjustPartnerTrust,
+      answer,
+      fullSentence,
+      onComplete,
+      practiceLocale,
+      question.keywords,
+    ],
   );
 
   const speech = useSpeechRecognition({
@@ -112,6 +124,8 @@ export function T2FillWord({
     act: 3,
     matchAgainst: step === "sentence" ? fullSentence || answer : answer,
     onFinal: (result) => {
+      if (scoringLockRef.current) return;
+      scoringLockRef.current = true;
       const sayingSentence = step === "sentence";
       const expected = sayingSentence ? fullSentence || answer : answer;
       const outcome = scoreSpokenAttempt({
@@ -142,7 +156,11 @@ export function T2FillWord({
           setExtraHint(true);
           setStatus(outcome.feedback);
           onAttemptChange((attempt + 1) as 1 | 2 | 3);
-          void playText(answer, { rate: 0.85 }).catch(() => undefined);
+          void playText(answer, {
+            rate: 0.85,
+            locale: practiceLocale,
+          }).catch(() => undefined);
+          scoringLockRef.current = false;
           return;
         }
         wordPercentRef.current = outcome.matchPercent ?? 0;
@@ -153,6 +171,7 @@ export function T2FillWord({
             ? `Từ khớp ${outcome.matchPercent}% — đọc cả câu cho Lyon nghe.`
             : `${outcome.matchPercent}% — Lyon mở từ rồi. Đọc cả câu nhé.`,
         );
+        scoringLockRef.current = false;
         return;
       }
 
@@ -170,9 +189,11 @@ export function T2FillWord({
         setExtraHint(true);
         setStatus(combined.feedback);
         onAttemptChange((attempt + 1) as 1 | 2 | 3);
-        void playText(fullSentence || answer, { rate: 0.9 }).catch(
-          () => undefined,
-        );
+        void playText(fullSentence || answer, {
+          rate: 0.9,
+          locale: practiceLocale,
+        }).catch(() => undefined);
+        scoringLockRef.current = false;
         return;
       }
       finishQuestion(combined, result.transcript);
@@ -225,7 +246,10 @@ export function T2FillWord({
           disabled={busy}
           onSlowMo={() => {
             if (!spendSlowMo()) return;
-            void playText(fullSentence, { rate: 0.65 });
+            void playText(fullSentence, {
+              rate: 0.65,
+              locale: practiceLocale,
+            });
           }}
           onTip={() => {
             if (!spendTip()) return;
