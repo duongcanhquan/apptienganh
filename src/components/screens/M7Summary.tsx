@@ -192,11 +192,11 @@ export function M7Summary() {
 
   return (
     <ScreenShell className="!gap-0">
-      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
+      <div className="sq-desktop-fit grid min-h-0 flex-1 auto-rows-max content-start grid-cols-1 gap-1.5 overflow-y-auto overscroll-contain lg:grid-cols-12 lg:grid-rows-1 lg:gap-2 lg:overflow-hidden">
         {/* Left — PNG export certificate */}
         <div
           ref={cardRef}
-          className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white p-2.5 shadow-xl shadow-blue-900/10 lg:col-span-5 md:p-3"
+          className="relative flex h-auto min-h-0 flex-col overflow-visible rounded-2xl border border-sky-100 bg-white p-2.5 shadow-xl shadow-blue-900/10 lg:col-span-5 lg:overflow-hidden md:p-3"
         >
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#E8F1FF] via-transparent to-[#FEF3C7]/40" />
           <div className="relative flex min-h-0 flex-1 flex-col text-center">
@@ -249,10 +249,11 @@ export function M7Summary() {
               {partnerTrust > 0 ? ` · Trust ${Math.round(partnerTrust)}%` : ""}
             </p>
 
-            <div className="mt-1.5 min-h-0 flex-1 space-y-1 text-left">
+            <div className="mt-1.5 space-y-1 text-left lg:min-h-0 lg:flex-1">
               {skillBars.map((s) => {
                 const score = skillScores[s.key];
-                const pct = Math.min(100, Math.round((score / s.max) * 100));
+                const max = Math.max(s.max, score);
+                const pct = Math.min(100, Math.round((score / max) * 100));
                 return (
                   <div key={s.key}>
                     <div className="sq-ui mb-0.5 flex justify-between text-xs font-bold text-[#334155]">
@@ -266,7 +267,7 @@ export function M7Summary() {
                         {s.label}
                       </span>
                       <span>
-                        {score}/{s.max}
+                        {score}/{max}
                       </span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -302,7 +303,7 @@ export function M7Summary() {
         </div>
 
         {/* Right — AI notes + actions */}
-        <div className="flex min-h-0 flex-col gap-2 overflow-hidden lg:col-span-7">
+        <div className="flex min-h-0 flex-col gap-2 overflow-visible lg:col-span-7 lg:overflow-hidden">
           <div className="flex shrink-0 items-center gap-2 rounded-xl border border-sky-100 bg-gradient-to-r from-[#E8F1FF] to-white px-2.5 py-1.5 shadow-sm">
             <LyonMascot state={lyonMood} message={undefined} size="sm" />
             <p className="text-[11px] font-semibold text-[#475569] md:text-xs">
@@ -311,11 +312,11 @@ export function M7Summary() {
             </p>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-lg md:p-3">
+          <div className="flex max-h-40 min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-lg md:p-3 lg:max-h-none lg:flex-1">
             <p className="font-display shrink-0 text-xs font-bold text-[#1E4FA3] md:text-sm">
               Nhận xét chi tiết từ AI &amp; Lyon
             </p>
-            <div className="mt-1.5 min-h-0 flex-1 overflow-y-auto pr-1 text-left">
+            <div className="mt-1.5 min-h-16 flex-1 overflow-y-auto pr-1 text-left">
               {aiReportLoading ? (
                 <p className="text-sm text-[#94A3B8]">Đang phân tích session…</p>
               ) : aiReport ? (
@@ -363,37 +364,53 @@ export function M7Summary() {
               Email nhận báo cáo
             </p>
             <div className="mt-1.5 grid gap-1 sm:grid-cols-2">
-              <input
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2 sm:col-span-2"
-                placeholder="Email người nhận *"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <input
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
-                placeholder="CC giảng viên"
-                value={cc}
-                onChange={(e) => setCc(e.target.value)}
-              />
-              <div className="grid grid-cols-2 gap-1">
+              <label className="block">
+                <span className="sq-ui text-[11px] font-bold text-[#334155]">Họ tên *</span>
                 <input
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
-                  placeholder="Họ tên"
+                  className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="Nguyễn Văn A"
                   value={studentName}
                   onChange={(e) => setStudentName(e.target.value)}
                 />
+              </label>
+              <label className="block">
+                <span className="sq-ui text-[11px] font-bold text-[#334155]">MSV</span>
                 <input
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
-                  placeholder="MSV"
+                  className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="VMH2026001"
                   value={studentId}
                   onChange={(e) => setStudentId(e.target.value)}
                 />
-              </div>
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="sq-ui text-[11px] font-bold text-[#334155]">Email người nhận *</span>
+                <input
+                  type="email"
+                  className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="ten@gmail.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className="sq-ui text-[11px] font-bold text-[#334155]">CC giảng viên</span>
+                <input
+                  type="email"
+                  className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs outline-none ring-[#1E4FA3] focus:ring-2"
+                  placeholder="giangvien@gmail.com"
+                  value={cc}
+                  onChange={(e) => setCc(e.target.value)}
+                />
+              </label>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1">
               <Button
                 size="md"
-                disabled={sending || !email.trim()}
+                disabled={
+                  sending ||
+                  !studentName.trim() ||
+                  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                }
                 onClick={() => void sendEmail()}
               >
                 <Mail className="h-3.5 w-3.5" />

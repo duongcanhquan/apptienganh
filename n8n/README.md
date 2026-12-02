@@ -6,20 +6,19 @@ App Vercel gọi webhook n8n (thay Resend). Workflow nhận JSON → gửi email
 
 1. Mở n8n → **Workflows** → **Import from File**
 2. Chọn `n8n/speak-quest-send-report.json`
-3. Mở node **Gửi Email (SMTP)** → gắn credential SMTP/Gmail của bạn  
-   (hoặc thay bằng node Gmail / Microsoft Outlook tuỳ hạ tầng)
+3. Mở node **Gửi Gmail** → chọn credential Gmail và đăng nhập tài khoản sẽ gửi thư.
+4. Tiêu đề, nội dung HTML, điểm, nhận xét và email người nhận đã lấy từ webhook. Không điền thêm trong workflow.
 
 ## 2. Biến môi trường trên n8n (tuỳ chọn)
 
 | Biến | Mục đích |
 |------|----------|
-| `SPEAK_QUEST_WEBHOOK_SECRET` | Phải trùng `N8N_WEBHOOK_SECRET` trên Vercel |
-| `SPEAK_QUEST_FROM_EMAIL` | Địa chỉ From khi dùng SMTP |
+| `SPEAK_QUEST_WEBHOOK_SECRET` | Chỉ cần nếu muốn khóa webhook. Phải trùng `N8N_WEBHOOK_SECRET` trên Vercel. Bỏ trống thì workflow vẫn gửi. |
 
 ## 3. Active webhook
 
 1. Bật workflow (**Active**)
-2. Mở node **Webhook Speak Quest** → copy **Production URL**  
+2. Mở node **Webhook nhận phiếu** → copy **Production URL**  
    Dạng: `https://YOUR-N8N/webhook/speak-quest-report`  
    (không dùng Test URL trên production)
 
@@ -70,7 +69,7 @@ Header (nếu có secret): `X-Speak-Quest-Secret: <N8N_WEBHOOK_SECRET>`
 
 ## 7. Mở rộng (tuỳ chọn)
 
-Trong cùng workflow sau node SMTP có thể thêm:
+Trong cùng workflow sau node Gmail có thể thêm:
 
 - Google Sheets: append dòng điểm theo lớp  
 - Slack/Zalo: thông báo giảng viên  

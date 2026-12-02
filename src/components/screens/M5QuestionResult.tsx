@@ -112,8 +112,10 @@ export function M5QuestionResult() {
           <LyonMascot state={lyonMood} message={lyonSpeech} size="sm" />
           {(lastQuestionResult?.comboCount ?? 0) >= 3 ? (
             <span className="rounded-full bg-gradient-to-r from-orange-500 to-rose-500 px-2.5 py-0.5 text-[10px] font-black text-white shadow">
-              Combo x{lastQuestionResult?.comboCount} +
-              {lastQuestionResult?.comboBonus ?? 5}
+              Combo x{lastQuestionResult?.comboCount}
+              {(lastQuestionResult?.comboBonus ?? 0) > 0
+                ? ` +${lastQuestionResult?.comboBonus}`
+                : ""}
             </span>
           ) : null}
         </aside>

@@ -45,6 +45,10 @@ export function totalFromRounds(rounds: RoundResult[]): {
   grade: Grade;
 } {
   const score = rounds.reduce((sum, r) => sum + r.score, 0);
-  const maxScore = rounds.reduce((sum, r) => sum + r.maxScore, 0);
+  const playedMax = rounds.reduce((sum, r) => sum + r.maxScore, 0);
+  const fullTest = (Object.values(ROUND_MAX) as number[]).reduce((a, b) => a + b, 0);
+  // Stopping after chapter 1 must not print 40/40 and hạng S.
+  // The slip is always out of the full test, unless a boon raised the ceiling.
+  const maxScore = Math.max(fullTest, playedMax);
   return { score, maxScore, grade: calcGrade(score, maxScore) };
 }

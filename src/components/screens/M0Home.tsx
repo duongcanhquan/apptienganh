@@ -70,6 +70,67 @@ const TOPIC_ICONS: Record<TopicFilter, LucideIcon> = {
   tech: Cpu,
 };
 
+const TOPIC_TONE: Record<TopicFilter, { idle: string; on: string; plate: string }> = {
+  all: {
+    idle: "bg-[#E8F1FF] text-[#1E3A8A] ring-[#BFDBFE]",
+    on: "bg-gradient-to-br from-[#1E4FA3] to-[#2563EB] text-white ring-[#1E4FA3] shadow-lg shadow-blue-700/25",
+    plate: "bg-[#1E4FA3] text-white",
+  },
+  general: {
+    idle: "bg-[#FEF3C7] text-[#92400E] ring-[#FCD34D]",
+    on: "bg-gradient-to-br from-[#D97706] to-[#F59E0B] text-white ring-[#D97706] shadow-lg shadow-amber-600/25",
+    plate: "bg-[#D97706] text-white",
+  },
+  campus: {
+    idle: "bg-[#D1FAE5] text-[#065F46] ring-[#6EE7B7]",
+    on: "bg-gradient-to-br from-[#059669] to-[#10B981] text-white ring-[#059669] shadow-lg shadow-emerald-600/25",
+    plate: "bg-[#059669] text-white",
+  },
+  interview: {
+    idle: "bg-[#EDE9FE] text-[#5B21B6] ring-[#C4B5FD]",
+    on: "bg-gradient-to-br from-[#6D28D9] to-[#8B5CF6] text-white ring-[#6D28D9] shadow-lg shadow-violet-600/25",
+    plate: "bg-[#6D28D9] text-white",
+  },
+  office: {
+    idle: "bg-[#E0F2FE] text-[#075985] ring-[#7DD3FC]",
+    on: "bg-gradient-to-br from-[#0369A1] to-[#0EA5E9] text-white ring-[#0369A1] shadow-lg shadow-sky-600/25",
+    plate: "bg-[#0369A1] text-white",
+  },
+  hospitality: {
+    idle: "bg-[#FFE4E6] text-[#9F1239] ring-[#FDA4AF]",
+    on: "bg-gradient-to-br from-[#E11D48] to-[#FB7185] text-white ring-[#E11D48] shadow-lg shadow-rose-600/25",
+    plate: "bg-[#E11D48] text-white",
+  },
+  tech: {
+    idle: "bg-[#CCFBF1] text-[#115E59] ring-[#5EEAD4]",
+    on: "bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white ring-[#0F766E] shadow-lg shadow-teal-700/25",
+    plate: "bg-[#0F766E] text-white",
+  },
+};
+
+const LEVEL_TONE: Record<LevelFilter, { idle: string; on: string; plate: string }> = {
+  easy: {
+    idle: "bg-[#DCFCE7] text-[#166534] ring-[#86EFAC]",
+    on: "bg-gradient-to-br from-[#15803D] to-[#22C55E] text-white ring-[#15803D] shadow-lg shadow-green-700/25",
+    plate: "bg-[#15803D] text-white",
+  },
+  medium: {
+    idle: "bg-[#FFEDD5] text-[#9A3412] ring-[#FDBA74]",
+    on: "bg-gradient-to-br from-[#C2410C] to-[#FB923C] text-white ring-[#C2410C] shadow-lg shadow-orange-600/25",
+    plate: "bg-[#C2410C] text-white",
+  },
+  hard: {
+    idle: "bg-[#FEE2E2] text-[#991B1B] ring-[#FCA5A5]",
+    on: "bg-gradient-to-br from-[#B91C1C] to-[#EF4444] text-white ring-[#B91C1C] shadow-lg shadow-red-700/25",
+    plate: "bg-[#B91C1C] text-white",
+  },
+  adaptive: {
+    idle: "bg-[#FEF3C7] text-[#854D0E] ring-[#FCD34D]",
+    on: "bg-gradient-to-br from-[#1E4FA3] via-[#7C3AED] to-[#F59E0B] text-white ring-[#7C3AED] shadow-lg shadow-violet-600/25",
+    plate: "bg-[#7C3AED] text-white",
+  },
+};
+
 export function M0Home() {
   const {
     startGame,
@@ -243,11 +304,11 @@ export function M0Home() {
         }
       />
 
-      <div className="sq-desktop-fit mt-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
+      <div className="sq-desktop-fit mt-1 grid min-h-0 flex-1 grid-cols-1 grid-rows-[7rem_minmax(0,1fr)] gap-1.5 overflow-hidden lg:grid-cols-12 lg:grid-rows-none lg:gap-2">
         {/* Left — Lyon stage */}
-        <section className="sq-mobile-home-lyon relative flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/45 shadow-xl shadow-blue-900/10 lg:col-span-5">
+        <section className="relative flex h-[7rem] max-h-[7rem] min-h-0 flex-row items-center overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/45 shadow-xl shadow-blue-900/10 max-lg:[&_[data-lyon-bubble]]:hidden lg:col-span-5 lg:h-auto lg:max-h-none lg:flex-col">
           <div className="pointer-events-none absolute left-1/2 top-6 h-28 w-28 -translate-x-1/2 rounded-full bg-[#FBBF24]/30 blur-2xl md:h-36 md:w-36" />
-          <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center px-2 py-1.5 md:px-4 md:py-2">
+          <div className="relative flex min-h-0 w-16 flex-none flex-col items-center justify-center px-1 py-1 lg:w-auto lg:flex-1 lg:px-4 lg:py-2">
             <LyonMascot
               state={lyonMood}
               message={lyonSpeech}
@@ -256,7 +317,7 @@ export function M0Home() {
             />
           </div>
 
-          <div className="mx-2 mb-2 rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur md:mx-3 md:mb-3 md:p-2.5">
+          <div className="mx-1 my-1.5 min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-white/90 p-1.5 shadow-sm backdrop-blur md:mx-3 md:mb-3 md:p-2.5 lg:mx-2 lg:my-0 lg:mb-2 lg:flex-none">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="sq-ui flex flex-wrap items-center gap-3 text-sm font-extrabold">
                 <span className="inline-flex items-center gap-1.5 text-[#0F172A]">
@@ -321,65 +382,77 @@ export function M0Home() {
 
         {/* Right — challenge config */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-4 lg:col-span-7">
-          <div className="sq-scroll min-h-0 flex-1 space-y-2 overflow-y-auto md:space-y-3">
+          <div className="sq-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto md:space-y-3">
             <div>
               <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
                 <Layers className="h-4 w-4" aria-hidden />
                 1 · Lĩnh vực chuyên ngành
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {TOPIC_OPTIONS.map((t) => {
-                  const Icon = TOPIC_ICONS[t.id as TopicFilter] ?? Sparkles;
-                  const active = topic === t.id;
+                  const id = t.id as TopicFilter;
+                  const Icon = TOPIC_ICONS[id] ?? Sparkles;
+                  const tone = TOPIC_TONE[id];
+                  const active = topic === id;
                   return (
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => setTopic(t.id as TopicFilter)}
-                      className={`sq-ui inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-extrabold transition ${
-                        active
-                          ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
-                          : "border border-slate-200 bg-white text-[#475569] hover:border-[#93C5FD] hover:bg-[#E8F1FF]"
-                      }`}
+                      aria-pressed={active}
+                      onClick={() => setTopic(id)}
+                      className={`sq-ui relative flex min-h-12 items-center gap-2 rounded-2xl px-2.5 py-2 text-left ring-1 transition active:scale-[0.98] sm:min-h-14 ${
+                        id === "tech" ? "col-span-2 sm:col-span-1" : ""
+                      } ${active ? tone.on : tone.idle}`}
                     >
-                      <Icon className="h-3.5 w-3.5" aria-hidden />
-                      {t.label}
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          active ? "bg-white/20 text-white" : tone.plate
+                        }`}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1 text-sm font-extrabold leading-tight">
+                        {t.label}
+                      </span>
+                      {active ? (
+                        <Check className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden />
+                      ) : null}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
               <div>
                 <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
                   <Signal className="h-4 w-4" aria-hidden />
                   2a · Cấp độ
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {LEVEL_OPTIONS.map((t) => {
-                    const active = level === t.id;
+                    const id = t.id as LevelFilter;
+                    const tone = LEVEL_TONE[id];
+                    const LevelIcon = LEVEL_ICONS[id];
+                    const active = level === id;
                     return (
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => setLevel(t.id as LevelFilter)}
-                        className={`sq-ui inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-extrabold transition ${
-                          active
-                            ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
-                            : "border border-slate-200 bg-white text-[#475569] hover:bg-[#E8F1FF]"
+                        aria-pressed={active}
+                        onClick={() => setLevel(id)}
+                        className={`sq-ui flex min-h-[4.25rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-center ring-1 transition active:scale-[0.98] ${
+                          active ? tone.on : tone.idle
                         }`}
                       >
-                        {(() => {
-                          const LevelIcon = LEVEL_ICONS[t.id as LevelFilter];
-                          return (
-                            <LevelIcon
-                              className={`h-3.5 w-3.5 ${active ? "text-white" : "text-[#1E4FA3]"}`}
-                              aria-hidden
-                            />
-                          );
-                        })()}
-                        {t.label}
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                            active ? "bg-white/20 text-white" : tone.plate
+                          }`}
+                        >
+                          <LevelIcon className="h-5 w-5" aria-hidden />
+                        </span>
+                        <span className="text-sm font-extrabold leading-tight">{t.label}</span>
                       </button>
                     );
                   })}
@@ -398,8 +471,9 @@ export function M0Home() {
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => setMode(m.id as SentenceMode)}
-                        className={`relative rounded-xl border-2 px-2 py-1.5 text-left transition md:px-2.5 ${
+                      onClick={() => setMode(m.id as SentenceMode)}
+                      aria-pressed={active}
+                      className={`relative rounded-xl border-2 px-2 py-1.5 text-left transition md:px-2.5 ${
                           active
                             ? "border-[#1E4FA3] bg-blue-50/70 shadow-sm"
                             : "border-slate-200 bg-white hover:border-slate-300"
@@ -417,7 +491,7 @@ export function M0Home() {
                           })()}
                           {m.label}
                         </span>
-                        <span className="sq-ui mt-0.5 block text-xs font-semibold leading-snug text-[#334155]">
+                        <span className="sq-ui mt-0.5 hidden text-xs font-semibold leading-snug text-[#334155] sm:block">
                           {m.hint}
                         </span>
                       </button>
@@ -428,8 +502,8 @@ export function M0Home() {
             </div>
           </div>
 
-          <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-2 sm:flex-row sm:items-end sm:gap-3">
-            <div className="min-w-0 sm:w-[36%]">
+          <div className="mt-2 flex flex-row items-end gap-2 border-t border-slate-100 bg-white pt-2">
+            <div className="w-[38%] min-w-0 shrink-0 sm:w-[36%]">
               <p className="sq-ui mb-1 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
                 <Hash className="h-4 w-4" aria-hidden />
                 Mã đề lớp

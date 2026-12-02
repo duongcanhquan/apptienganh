@@ -371,7 +371,7 @@ html.sq-perf-low .ambient-blob {
   }
 }
 
-/* Phone portrait — prioritize content + dock, shrink mascot column */
+/* Phone portrait — keep the mascot row short so the test setup stays on screen */
 @media (max-width: 1023px) {
   .sq-mobile-aside {
     flex: 0 0 auto !important;
@@ -387,13 +387,6 @@ html.sq-perf-low .ambient-blob {
   }
   .sq-mobile-aside [data-lyon-bubble] {
     display: none !important;
-  }
-  .sq-mobile-home-lyon {
-    flex: 0 0 auto !important;
-    max-height: 38%;
-  }
-  .sq-mobile-home-lyon .animate-sq-breathe {
-    transform: scale(0.88);
   }
 }
 

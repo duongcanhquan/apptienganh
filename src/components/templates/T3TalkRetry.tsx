@@ -223,7 +223,7 @@ export function T3TalkRetry({
   }, []);
 
   const runEvaluation = useCallback(
-    async (transcript: string, clipUrl: string | null) => {
+    async (transcript: string, clipUrl: string | null, manualFull = false) => {
       // Optimistic local score @ 0ms — Lyon reacts instantly
       const localRatio = Math.max(
         sentenceMatchScore(sample || ask, transcript),
@@ -239,6 +239,7 @@ export function T3TalkRetry({
       if (hints.some((h) => transcript.toLowerCase().includes(h.toLowerCase()))) {
         localStep1 = Math.min(25, localStep1 + 3);
       }
+      if (manualFull) localStep1 = 25;
       const optimistic: EvaluatePayload = {
         step1Score: localStep1,
         weakWords: [],
@@ -290,6 +291,7 @@ export function T3TalkRetry({
         };
         const merged: EvaluatePayload = {
           ...data,
+          step1Score: manualFull ? 25 : data.step1Score,
           expressionLadder: ladder,
           correctedSentence:
             data.grammarFixed || data.correctedSentence || sample,
@@ -355,7 +357,7 @@ export function T3TalkRetry({
   );
 
   const handleStep1Final = useCallback(
-    async (transcript: string) => {
+    async (transcript: string, manualFull = false) => {
       const clip = await stopRecording();
       setUserTranscript(transcript);
       adjustPartnerTrust(
@@ -386,7 +388,7 @@ export function T3TalkRetry({
           adjustPartnerTrust(-8);
         }
       })();
-      await runEvaluation(transcript, clip);
+      await runEvaluation(transcript, clip, manualFull);
     },
     [
       adjustPartnerTrust,
@@ -518,7 +520,7 @@ export function T3TalkRetry({
     if (step === 1) {
       const fake =
         sample || `I usually practice English with friends at weekends.`;
-      void handleStep1Final(fake);
+      void handleStep1Final(fake, true);
       return;
     }
     if (step === 2) {

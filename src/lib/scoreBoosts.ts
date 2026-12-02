@@ -38,10 +38,11 @@ export function applyScoreBoosts(input: BoostInput): BoostResult {
   }
 
   const redeemed = input.wasInReview && input.attempt === 1;
-  const redemptionBonus = redeemed
-    ? Math.round(input.baseScore * 0.5)
-    : 0;
-  const comboBonus = input.comboStreak >= 3 ? 5 : 0;
+  const requestedRedemption = redeemed ? Math.round(input.baseScore * 0.5) : 0;
+  const requestedCombo = input.comboStreak >= 3 ? 5 : 0;
+  const room = Math.max(0, input.maxScore - input.baseScore);
+  const redemptionBonus = Math.min(requestedRedemption, room);
+  const comboBonus = Math.min(requestedCombo, room - redemptionBonus);
   const score = input.baseScore + redemptionBonus + comboBonus;
 
   return {

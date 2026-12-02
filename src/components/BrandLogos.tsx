@@ -81,14 +81,9 @@ export function HomeBrandHeader({ actions }: { actions?: ReactNode }) {
       <div className="flex min-w-0 items-center gap-2 md:gap-2.5">
         <VietMyLogo size="sm" priority className="shrink-0 !h-14 md:!h-16" />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h1 className="font-display truncate text-xl font-extrabold leading-none tracking-tight text-[#0B1220] md:text-2xl">
-              Speak <span className="text-[#1E4FA3]">Quest</span>
-            </h1>
-            <span className="sq-ui inline-flex items-center rounded-full bg-[#E8F1FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1E4FA3] ring-1 ring-[#BFDBFE]">
-              V4.0 · EQuest
-            </span>
-          </div>
+          <h1 className="font-display truncate text-xl font-extrabold leading-none tracking-tight text-[#0B1220] md:text-2xl">
+            Speak <span className="text-[#1E4FA3]">Quest</span>
+          </h1>
           <p className="sq-ui mt-0.5 hidden text-xs font-bold text-[#334155] sm:block">
             Cao đẳng Việt Mỹ · Hà Nội
           </p>

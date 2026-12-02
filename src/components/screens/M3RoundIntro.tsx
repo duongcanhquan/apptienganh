@@ -15,13 +15,26 @@ import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
 import { useGame } from "@/context/GameContext";
-import { ACT_META, type RoundNumber } from "@/types/game";
+import {
+  ACT_META,
+  LEVEL_OPTIONS,
+  MODE_OPTIONS,
+  TOPIC_OPTIONS,
+  type RoundNumber,
+} from "@/types/game";
 
 const ICONS: Record<RoundNumber, LucideIcon> = {
   1: Mic2,
   2: TowerControl,
   3: BookOpen,
   4: Radio,
+};
+
+const SKILL_VI: Record<string, string> = {
+  ipa: "Độ rõ âm",
+  stress: "Trọng âm",
+  context: "Ngữ cảnh",
+  communication: "Phản xạ",
 };
 
 const ACCENTS: Record<RoundNumber, string> = {
@@ -87,10 +100,16 @@ export function M3RoundIntro() {
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-[#52627A]">
             4 câu · tối đa {meta.max} điểm · trục{" "}
-            <strong className="text-[#1E4FA3]">{meta.skill}</strong>
+            <strong className="text-[#1E4FA3]">
+              {SKILL_VI[meta.skill] ?? meta.skill}
+            </strong>
           </p>
           <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-            {topic} · {level} · {mode}
+            {TOPIC_OPTIONS.find((t) => t.id === topic)?.label ?? topic}
+            {" · "}
+            {LEVEL_OPTIONS.find((t) => t.id === level)?.label ?? level}
+            {" · "}
+            {MODE_OPTIONS.find((t) => t.id === mode)?.label ?? mode}
           </p>
           <Button
             onClick={beginRound}

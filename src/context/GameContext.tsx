@@ -456,11 +456,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
         const feverMode = nextCombo >= 3;
         if (feverMode && prev.comboStreak < 3) fireFever();
 
+        const scoreMax = ambitionUsed ? result.maxScore * 2 : result.maxScore;
+        const comboRoom = Math.max(0, scoreMax - Math.min(score, scoreMax));
         const comboBonus =
-          nextCombo >= 3 ? Math.round(Math.min(result.maxScore, score) * 0.1) : 0;
-        const finalScore = ambitionUsed
-          ? score + comboBonus
-          : Math.min(result.maxScore, score + comboBonus);
+          nextCombo >= 3
+            ? Math.min(comboRoom, Math.round(Math.min(score, scoreMax) * 0.1))
+            : 0;
+        const finalScore = Math.min(scoreMax, score + comboBonus);
 
         const prompt = promptTextForQuestion(question);
         const wrongWords =
@@ -474,7 +476,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           prompt,
           transcript: result.heardText,
           score: finalScore,
-          maxScore: ambitionUsed ? result.maxScore * 2 : result.maxScore,
+          maxScore: scoreMax,
           wrongWords,
           passed: finalScore > 0,
         };
@@ -493,12 +495,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
           ...result,
           questionId: question.id,
           score: finalScore,
+          maxScore: scoreMax,
           baseScore: result.score,
           comboBonus,
           comboCount: nextCombo,
           wrongWords,
           stars: starsFromRatio(
-            finalScore / Math.max(result.maxScore, finalScore),
+            finalScore / Math.max(scoreMax, 1),
           ),
           feedback,
         };
@@ -514,7 +517,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           answerDurationMs: result.answerDurationMs,
           attempt: result.attempt,
           score: finalScore,
-          maxScore: ambitionUsed ? result.maxScore * 2 : result.maxScore,
+          maxScore: scoreMax,
           comboAfter: nextCombo,
           prevAttemptFailed: result.attempt === 2,
         });
@@ -569,7 +572,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
           (sum, q) => sum + (q.points || 0),
           0,
         );
-        const roundMax = pointsSum > 0 ? pointsSum : ROUND_MAX[prev.currentRound];
+        const answeredMax = prev.currentRoundResults.reduce(
+          (sum, r) => sum + (r.maxScore || 0),
+          0,
+        );
+        const roundMax = Math.max(
+          pointsSum > 0 ? pointsSum : ROUND_MAX[prev.currentRound],
+          answeredMax,
+        );
         const roundResult: RoundResult = {
           round: prev.currentRound,
           score: prev.roundScore,

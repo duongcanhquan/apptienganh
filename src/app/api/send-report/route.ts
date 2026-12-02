@@ -44,11 +44,13 @@ function buildHtml(body: SendReportRequest): string {
 
   const skillRows = skills
     .map(
-      ([label, score, max]) =>
-        `<tr>
+      ([label, score, designed]) => {
+        const max = Math.max(designed, score);
+        return `<tr>
           <td style="padding:10px 12px;border-bottom:1px solid #e8eef8;">${escapeHtml(label)}</td>
           <td style="padding:10px 12px;border-bottom:1px solid #e8eef8;text-align:right;font-weight:700;color:#1E4FA3;">${score} / ${max}</td>
-        </tr>`,
+        </tr>`;
+      },
     )
     .join("");
 
@@ -147,6 +149,10 @@ export async function POST(req: Request) {
 
   const to = String(body.to ?? "").trim();
   const cc = String(body.cc ?? "").trim();
+  const studentName = String(body.studentName ?? "").trim();
+  if (!studentName) {
+    return NextResponse.json({ error: "Chưa nhập họ tên" }, { status: 400 });
+  }
   if (!validEmail(to)) {
     return NextResponse.json({ error: "Email người nhận không hợp lệ" }, { status: 400 });
   }
@@ -199,7 +205,7 @@ export async function POST(req: Request) {
   const normalized: SendReportRequest = {
     to,
     cc,
-    studentName: String(body.studentName ?? "").trim(),
+    studentName,
     studentId: String(body.studentId ?? "").trim(),
     grade,
     totalScore,

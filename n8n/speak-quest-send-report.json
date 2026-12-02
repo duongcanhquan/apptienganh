@@ -1,6 +1,22 @@
 {
-  "name": "Speak Quest — Gửi phiếu điểm",
+  "name": "Speak Quest — Gửi email phiếu điểm",
   "nodes": [
+    {
+      "parameters": {
+        "content": "## Gửi thư\n\n1. Mở node **Gửi Gmail** → đăng nhập tài khoản Gmail sẽ gửi.\n2. Tên người gửi đã ghi sẵn: **Cao đẳng Việt Mỹ Hà Nội**.\n3. Bật **Active**. Copy Production URL vào `N8N_WEBHOOK_URL` trên Vercel.\n\nTrên phiếu điểm, người học phải nhập **Họ tên** và **Email người nhận** thì mới gửi được. Hai ô đó đi vào thư.",
+        "height": 260,
+        "width": 440,
+        "color": 4
+      },
+      "id": "note-huong-dan",
+      "name": "Hướng dẫn",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        80
+      ]
+    },
     {
       "parameters": {
         "httpMethod": "POST",
@@ -9,21 +25,27 @@
         "options": {}
       },
       "id": "webhook-speak-quest",
-      "name": "Webhook Speak Quest",
+      "name": "Webhook nhận phiếu",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [260, 300],
+      "position": [
+        240,
+        420
+      ],
       "webhookId": "speak-quest-report"
     },
     {
       "parameters": {
-        "jsCode": "const item = $input.first().json;\nconst headers = item.headers || {};\nconst incoming = String(headers['x-speak-quest-secret'] || headers['X-Speak-Quest-Secret'] || '');\nconst expected = String($env.SPEAK_QUEST_WEBHOOK_SECRET || '');\nconst body = item.body && typeof item.body === 'object' ? item.body : item;\n\nif (expected && incoming !== expected) {\n  return [{ json: { _reject: true, statusCode: 401, error: 'Unauthorized secret' } }];\n}\n\nconst to = String(body.to || '').trim();\nif (!to) {\n  return [{ json: { _reject: true, statusCode: 400, error: 'Missing to email' } }];\n}\n\nreturn [{\n  json: {\n    _reject: false,\n    to,\n    cc: body.cc || '',\n    subject: body.subject || `Speak Quest — Phiếu điểm ${body.grade || ''}`,\n    html: body.html || `<p>Speak Quest · ${body.studentName || ''} · ${body.grade || ''} · ${body.totalScore}/${body.maxScore}</p>`,\n    studentName: body.studentName || '',\n    studentId: body.studentId || '',\n    grade: body.grade || '',\n    totalScore: body.totalScore,\n    maxScore: body.maxScore,\n    verificationId: body.verificationId || '',\n    cefr: body.cefr || '',\n    jobReadyLabel: body.jobReadyLabel || '',\n    weakWords: body.weakWords || [],\n    skillScores: body.skillScores || {},\n    report: body.report || {},\n    partnerTrust: body.partnerTrust,\n    sentAt: body.sentAt || new Date().toISOString(),\n  }\n}];"
+        "jsCode": "const raw = $input.first().json;\nconst headers = raw.headers || {};\nconst incoming = String(headers['x-speak-quest-secret'] || headers['X-Speak-Quest-Secret'] || '');\nconst expected = String($env.SPEAK_QUEST_WEBHOOK_SECRET || '');\nconst body = raw.body && typeof raw.body === 'object' && (raw.body.to || raw.body.html || raw.body.event)\n  ? raw.body\n  : raw;\n\nif (expected && Object.keys(headers).length && incoming !== expected) {\n  return [{ json: { _reject: true, statusCode: 401, error: 'Sai mã bí mật webhook' } }];\n}\n\nconst to = String(body.to || '').trim();\nif (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to)) {\n  return [{ json: { _reject: true, statusCode: 400, error: 'Thiếu email người nhận hợp lệ. Điền ô to.' } }];\n}\n\nconst cc = String(body.cc || '').trim();\nconst grade = String(body.grade || 'C');\nconst totalScore = Number(body.totalScore ?? 0);\nconst maxScore = Number(body.maxScore ?? 400);\nconst studentName = String(body.studentName || 'Người chơi');\nconst studentId = String(body.studentId || '—');\nconst verificationId = String(body.verificationId || 'SQ-VMH-XXXX');\nconst cefr = String(body.cefr || '—');\nconst jobReadyLabel = String(body.jobReadyLabel || 'Đã hoàn thành bài Speak Quest');\nconst partnerTrust = body.partnerTrust == null || body.partnerTrust === ''\n  ? '—'\n  : Math.round(Number(body.partnerTrust)) + '%';\nconst skills = body.skillScores || {\n  ipa: Number(body.ipa ?? 0),\n  stress: Number(body.stress ?? 0),\n  context: Number(body.context ?? 0),\n  communication: Number(body.communication ?? 0),\n};\nconst axes = body.jobAxes || {\n  intelligibility: Number(body.intelligibility ?? 0),\n  prosody: Number(body.prosody ?? 0),\n  context: Number(body.axisContext ?? 0),\n  professionalTone: Number(body.professionalTone ?? 0),\n};\nconst weakList = Array.isArray(body.weakWords)\n  ? body.weakWords.map((w) => String(w).trim()).filter(Boolean)\n  : String(body.weakWords || '').split(',').map((w) => w.trim()).filter(Boolean);\nconst weak = weakList.join(', ');\nconst report = body.report && typeof body.report === 'object'\n  ? body.report\n  : {\n      overview: String(body.overview || 'Bạn đã hoàn thành 4 chương Speak Quest.'),\n      fixes: [body.fix1, body.fix2, body.fix3].filter(Boolean),\n      roadmap: String(body.roadmap || 'Ôn lại các từ yếu, rồi luyện câu dài mỗi ngày 10 phút.'),\n    };\nconst fixes = (Array.isArray(report.fixes) ? report.fixes : [])\n  .map((f, i) => '<li style=\"margin:0 0 8px;\">' + (i + 1) + '. ' + esc(f) + '</li>')\n  .join('') || '<li>Tiếp tục luyện phát âm đều mỗi ngày.</li>';\nconst subject = String(body.subject || ('Speak Quest — Phiếu điểm ' + grade + ' (' + totalScore + '/' + maxScore + ')'));\n\nfunction esc(s) {\n  return String(s ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;');\n}\n\nconst html = String(body.html || `<!DOCTYPE html>\n<html lang=\"vi\">\n<body style=\"margin:0;padding:0;background:#eaf0fa;font-family:'Segoe UI',Arial,sans-serif;color:#1a2433;\">\n  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"padding:24px 12px;\">\n    <tr><td align=\"center\">\n      <table width=\"640\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;background:#ffffff;border-radius:20px;overflow:hidden;\">\n        <tr>\n          <td style=\"background:#1E4FA3;padding:28px 32px;color:#fff;\">\n            <div style=\"font-size:12px;letter-spacing:0.16em;text-transform:uppercase;\">Cao đẳng Việt Mỹ Hà Nội · EQuest</div>\n            <div style=\"font-size:28px;font-weight:800;margin-top:6px;\">Speak Quest V4.0</div>\n            <div style=\"margin-top:8px;\">Phiếu đánh giá năng lực giao tiếp tiếng Anh</div>\n          </td>\n        </tr>\n        <tr>\n          <td style=\"padding:28px 32px;\">\n            <div style=\"font-size:13px;color:#64748b;\">Họ tên / MSV</div>\n            <div style=\"font-size:18px;font-weight:700;\">${esc(studentName)} · ${esc(studentId)}</div>\n            <div style=\"background:#eaf0fa;border-radius:14px;padding:16px 18px;margin:18px 0;\">\n              <div style=\"font-size:13px;color:#64748b;\">Tổng điểm · CEFR ${esc(cefr)}</div>\n              <div style=\"font-size:30px;font-weight:800;color:#1E4FA3;\">${totalScore} <span style=\"font-size:16px;color:#94a3b8;\">/ ${maxScore}</span></div>\n              <div style=\"margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:700;color:#1E4FA3;\">Mã phiếu: ${esc(verificationId)}</div>\n              <div style=\"margin-top:8px;display:inline-block;background:#fbbf24;color:#1a2433;font-size:22px;font-weight:900;border-radius:999px;padding:6px 16px;\">Hạng ${esc(grade)}</div>\n              <div style=\"margin-top:8px;font-size:13px;color:#475569;\">${esc(jobReadyLabel)}</div>\n            </div>\n            <h3 style=\"margin:0 0 8px;color:#1E4FA3;\">Bảng điểm 4 kỹ năng</h3>\n            <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border:1px solid #e8eef8;border-radius:12px;margin-bottom:16px;\">\n              <tr><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;\">Độ rõ âm (Chương 1)</td><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;text-align:right;font-weight:700;color:#1E4FA3;\">${skills.ipa} / 40</td></tr>\n              <tr><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;\">Trọng âm (Chương 2)</td><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;text-align:right;font-weight:700;color:#1E4FA3;\">${skills.stress} / 80</td></tr>\n              <tr><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;\">Ngữ cảnh (Chương 3)</td><td style=\"padding:10px 12px;border-bottom:1px solid #e8eef8;text-align:right;font-weight:700;color:#1E4FA3;\">${skills.context} / 120</td></tr>\n              <tr><td style=\"padding:10px 12px;\">Phản xạ (Chương 4)</td><td style=\"padding:10px 12px;text-align:right;font-weight:700;color:#1E4FA3;\">${skills.communication} / 160</td></tr>\n            </table>\n            <h3 style=\"margin:0 0 8px;color:#1E4FA3;\">Hồ sơ công sở (0–100)</h3>\n            <p style=\"margin:0 0 14px;line-height:1.5;\">Độ rõ âm ${axes.intelligibility} · Trọng âm ${axes.prosody} · Ngữ cảnh ${axes.context} · Tác phong ${axes.professionalTone}</p>\n            <h3 style=\"margin:0 0 8px;color:#1E4FA3;\">Nhận xét Lyon</h3>\n            <p style=\"margin:0 0 14px;line-height:1.55;\">${esc(report.overview)}</p>\n            <h3 style=\"margin:0 0 8px;color:#D32F2F;\">Việc cần khắc phục</h3>\n            <ul style=\"margin:0 0 14px;padding-left:18px;line-height:1.5;\">${fixes}</ul>\n            <h3 style=\"margin:0 0 8px;color:#1E4FA3;\">Lộ trình luyện tập</h3>\n            <p style=\"margin:0 0 14px;line-height:1.55;\">${esc(report.roadmap)}</p>\n            <h3 style=\"margin:0 0 8px;color:#1E4FA3;\">Từ cần ôn</h3>\n            <p style=\"margin:0;background:#fff7ed;border-radius:10px;padding:12px 14px;\">${esc(weak || \"—\")}</p>\n          </td>\n        </tr>\n        <tr>\n          <td style=\"padding:16px 32px 24px;font-size:12px;color:#94a3b8;border-top:1px solid #eef2f7;\">\n            Cao đẳng Việt Mỹ Hà Nội · Speak Quest · Mã ${esc(verificationId)} · Uy tín đối tác ${partnerTrust}\n          </td>\n        </tr>\n      </table>\n    </td></tr>\n  </table>\n</body>\n</html>`);\n\nreturn [{\n  json: {\n    _reject: false,\n    to,\n    cc,\n    subject,\n    html,\n    studentName,\n    studentId,\n    grade,\n    totalScore,\n    maxScore,\n    verificationId,\n    cefr,\n    jobReadyLabel,\n    partnerTrust,\n  },\n}];\n"
       },
       "id": "prepare-payload",
-      "name": "Chuẩn hoá payload",
+      "name": "Ghép phiếu điểm",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [520, 300]
+      "position": [
+        520,
+        420
+      ]
     },
     {
       "parameters": {
@@ -49,74 +71,134 @@
         "options": {}
       },
       "id": "if-valid",
-      "name": "IF hợp lệ",
+      "name": "Phiếu hợp lệ?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [760, 300]
+      "position": [
+        780,
+        420
+      ]
     },
     {
       "parameters": {
-        "fromEmail": "={{ $env.SPEAK_QUEST_FROM_EMAIL || 'noreply@example.com' }}",
-        "toEmail": "={{ $json.to }}",
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.to }}",
         "subject": "={{ $json.subject }}",
         "emailType": "html",
-        "html": "={{ $json.html }}",
+        "message": "={{ $json.html }}",
         "options": {
-          "ccEmail": "={{ $json.cc || undefined }}"
+          "appendAttribution": false,
+          "ccList": "={{ $json.cc }}",
+          "senderName": "Cao đẳng Việt Mỹ Hà Nội"
         }
       },
-      "id": "send-email",
-      "name": "Gửi Email (SMTP)",
-      "type": "n8n-nodes-base.emailSend",
+      "id": "send-gmail",
+      "name": "Gửi Gmail",
+      "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
-      "position": [1020, 220],
+      "position": [
+        1060,
+        320
+      ],
       "notesInFlow": true,
-      "notes": "Gắn credential SMTP/Gmail tại đây. Có thể thay bằng node Gmail."
+      "notes": "Chọn credential Gmail. Thư gửi từ tài khoản đó. Người nhận, tiêu đề và nội dung đã lấy từ webhook."
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ ok: true, provider: 'n8n', to: $json.to, verificationId: $json.verificationId }) }}",
-        "options": { "responseCode": 200 }
+        "responseBody": "={{ JSON.stringify({ ok: true, provider: 'gmail', to: $('Ghép phiếu điểm').item.json.to, verificationId: $('Ghép phiếu điểm').item.json.verificationId, subject: $('Ghép phiếu điểm').item.json.subject }) }}",
+        "options": {
+          "responseCode": 200
+        }
       },
       "id": "respond-ok",
-      "name": "Respond OK",
+      "name": "Trả lời đã gửi",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1280, 220]
+      "position": [
+        1320,
+        320
+      ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error || 'Rejected' }) }}",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error || 'Không gửi được phiếu' }) }}",
         "options": {
           "responseCode": "={{ $json.statusCode || 400 }}"
         }
       },
       "id": "respond-err",
-      "name": "Respond Error",
+      "name": "Trả lời lỗi",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1020, 420]
+      "position": [
+        1060,
+        540
+      ]
     }
   ],
   "connections": {
-    "Webhook Speak Quest": {
-      "main": [[{ "node": "Chuẩn hoá payload", "type": "main", "index": 0 }]]
-    },
-    "Chuẩn hoá payload": {
-      "main": [[{ "node": "IF hợp lệ", "type": "main", "index": 0 }]]
-    },
-    "IF hợp lệ": {
+    "Webhook nhận phiếu": {
       "main": [
-        [{ "node": "Gửi Email (SMTP)", "type": "main", "index": 0 }],
-        [{ "node": "Respond Error", "type": "main", "index": 0 }]
+        [
+          {
+            "node": "Ghép phiếu điểm",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     },
-    "Gửi Email (SMTP)": {
-      "main": [[{ "node": "Respond OK", "type": "main", "index": 0 }]]
+    "Ghép phiếu điểm": {
+      "main": [
+        [
+          {
+            "node": "Phiếu hợp lệ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phiếu hợp lệ?": {
+      "main": [
+        [
+          {
+            "node": "Gửi Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Trả lời lỗi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gửi Gmail": {
+      "main": [
+        [
+          {
+            "node": "Trả lời đã gửi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": { "executionOrder": "v1" },
-  "meta": { "templateCredsSetupCompleted": false }
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
 }
