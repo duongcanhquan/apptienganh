@@ -127,7 +127,9 @@ export function useSpeechRecognition(options: Options = {}) {
       if (finalText.trim()) {
         clearListenTimeout();
         const transcript = finalText.trim();
-        const safeConfidence = conf > 0 ? conf : 0.75;
+        // 0 means the engine gave no confidence (common on Chrome and Safari).
+        // Keep it as unknown instead of inventing a passing score.
+        const safeConfidence = conf > 0 ? conf : 0;
         setFinalTranscript(transcript);
         setInterimTranscript("");
         setConfidence(safeConfidence);

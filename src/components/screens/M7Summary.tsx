@@ -1,7 +1,17 @@
 "use client";
 
 import { toPng } from "html-to-image";
-import { Download, Mail, RotateCcw, Sparkles } from "lucide-react";
+import {
+  AudioWaveform,
+  BookOpen,
+  Download,
+  Mail,
+  MessagesSquare,
+  Mic2,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BRAND_ASSETS } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
@@ -22,9 +32,16 @@ const SKILL_COLORS: Record<string, string> = {
 
 const SKILL_LABELS: Record<string, string> = {
   ipa: "Độ rõ âm",
-  stress: "Ngữ điệu",
+  stress: "Trọng âm",
   context: "Ngữ cảnh",
   communication: "Phản xạ",
+};
+
+const SKILL_ICONS: Record<string, LucideIcon> = {
+  ipa: Mic2,
+  stress: AudioWaveform,
+  context: BookOpen,
+  communication: MessagesSquare,
 };
 
 export function M7Summary() {
@@ -238,8 +255,16 @@ export function M7Summary() {
                 const pct = Math.min(100, Math.round((score / s.max) * 100));
                 return (
                   <div key={s.key}>
-                    <div className="mb-0.5 flex justify-between text-[10px] font-semibold text-[#475569]">
-                      <span>{s.label}</span>
+                    <div className="sq-ui mb-0.5 flex justify-between text-xs font-bold text-[#334155]">
+                      <span className="inline-flex items-center gap-1.5">
+                        {(() => {
+                          const SkillIcon = SKILL_ICONS[s.key];
+                          return SkillIcon ? (
+                            <SkillIcon className="h-3.5 w-3.5 text-[#1E4FA3]" aria-hidden />
+                          ) : null;
+                        })()}
+                        {s.label}
+                      </span>
                       <span>
                         {score}/{s.max}
                       </span>
@@ -333,7 +358,8 @@ export function M7Summary() {
           </div>
 
           <div className="shrink-0 rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-lg">
-            <p className="font-display text-[11px] font-bold text-[#1E4FA3]">
+            <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
+              <Mail className="h-4 w-4" aria-hidden />
               Email nhận báo cáo
             </p>
             <div className="mt-1.5 grid gap-1 sm:grid-cols-2">

@@ -3,17 +3,25 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
+  AudioLines,
   Briefcase,
   Building2,
   Check,
   Coffee,
   Cpu,
+  Flame,
+  Gauge,
   GraduationCap,
+  Hash,
   HelpCircle,
+  Layers,
+  MessageSquare,
   Mic,
   RefreshCw,
   Search,
+  Signal,
   Sparkles,
+  Sprout,
   Utensils,
   Video,
   Zap,
@@ -39,6 +47,18 @@ import {
   type SentenceMode,
   type TopicFilter,
 } from "@/types/game";
+
+const LEVEL_ICONS: Record<LevelFilter, LucideIcon> = {
+  easy: Sprout,
+  medium: Gauge,
+  hard: Flame,
+  adaptive: Zap,
+};
+
+const MODE_ICONS: Record<SentenceMode, LucideIcon> = {
+  standard: MessageSquare,
+  "long-shadowing": AudioLines,
+};
 
 const TOPIC_ICONS: Record<TopicFilter, LucideIcon> = {
   all: Sparkles,
@@ -280,8 +300,9 @@ export function M0Home() {
                 type="button"
                 disabled={checking}
                 onClick={() => void checkDevices()}
-                className="btn-3d sq-ui min-h-10 rounded-xl border-slate-300 bg-white px-3 py-1.5 text-sm font-extrabold text-[#1E4FA3] shadow-sm disabled:opacity-50"
+                className="btn-3d sq-ui inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border-slate-300 bg-white px-3 py-1.5 text-sm font-extrabold text-[#1E4FA3] shadow-sm disabled:opacity-50"
               >
+                <Mic className="h-4 w-4" aria-hidden />
                 {checking ? "Đang kiểm tra…" : "Test Mic & Gương soi"}
               </button>
             </div>
@@ -302,7 +323,8 @@ export function M0Home() {
         <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-4 lg:col-span-7">
           <div className="sq-scroll min-h-0 flex-1 space-y-2 overflow-y-auto md:space-y-3">
             <div>
-              <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
+              <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                <Layers className="h-4 w-4" aria-hidden />
                 1 · Lĩnh vực chuyên ngành
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -330,7 +352,8 @@ export function M0Home() {
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
               <div>
-                <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                  <Signal className="h-4 w-4" aria-hidden />
                   2a · Cấp độ
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -347,9 +370,15 @@ export function M0Home() {
                             : "border border-slate-200 bg-white text-[#475569] hover:bg-[#E8F1FF]"
                         }`}
                       >
-                        {t.id === "adaptive" ? (
-                          <Zap className="h-3.5 w-3.5 text-[#FBBF24]" aria-hidden />
-                        ) : null}
+                        {(() => {
+                          const LevelIcon = LEVEL_ICONS[t.id as LevelFilter];
+                          return (
+                            <LevelIcon
+                              className={`h-3.5 w-3.5 ${active ? "text-white" : "text-[#1E4FA3]"}`}
+                              aria-hidden
+                            />
+                          );
+                        })()}
                         {t.label}
                       </button>
                     );
@@ -358,7 +387,8 @@ export function M0Home() {
               </div>
 
               <div>
-                <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                  <AudioLines className="h-4 w-4" aria-hidden />
                   2b · Chế độ câu
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -380,7 +410,11 @@ export function M0Home() {
                             <Check className="h-2.5 w-2.5" strokeWidth={3} />
                           </span>
                         ) : null}
-                        <span className="sq-ui text-sm font-extrabold text-[#0B1220]">
+                        <span className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#0B1220]">
+                          {(() => {
+                            const ModeIcon = MODE_ICONS[m.id as SentenceMode];
+                            return <ModeIcon className="h-4 w-4 text-[#1E4FA3]" aria-hidden />;
+                          })()}
                           {m.label}
                         </span>
                         <span className="sq-ui mt-0.5 block text-xs font-semibold leading-snug text-[#334155]">
@@ -396,7 +430,8 @@ export function M0Home() {
 
           <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-2 sm:flex-row sm:items-end sm:gap-3">
             <div className="min-w-0 sm:w-[36%]">
-              <p className="sq-ui mb-1 text-sm font-extrabold text-[#1E3A8A]">
+              <p className="sq-ui mb-1 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                <Hash className="h-4 w-4" aria-hidden />
                 Mã đề lớp
               </p>
               <div className="flex items-center gap-1.5">

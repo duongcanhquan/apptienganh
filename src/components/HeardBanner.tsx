@@ -1,3 +1,5 @@
+import { Ear } from "lucide-react";
+
 type Props = {
   text: string;
   confidence?: number | null;
@@ -9,7 +11,8 @@ export function HeardBanner({ text, confidence, listening }: Props) {
 
   return (
     <div className="w-full max-w-xl rounded-xl border border-brand/15 bg-white px-3 py-2 text-left shadow-sm">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-brand">
+      <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
+        <Ear className="h-4 w-4" aria-hidden />
         {listening ? "Đang nghe" : "Nghe được"}
       </p>
       <p className="mt-0.5 text-base font-bold text-ink md:text-lg">

@@ -134,6 +134,7 @@ export async function recordWhile(
 }
 
 export type AudioEvalResult = {
+  listened: boolean;
   actualHeard: string;
   pronunciationErrors: string[];
   intonationScore: number;

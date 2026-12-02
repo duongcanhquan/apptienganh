@@ -935,8 +935,8 @@
       "ipa": "/ˈklaɪənt/",
       "meaning": "khách hàng",
       "syllableBreakdown": [
-        "clien",
-        "t"
+        "cli",
+        "ent"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -1071,10 +1071,11 @@
       "ipa": "/tjuːˈɪʃən/",
       "meaning": "học phí",
       "syllableBreakdown": [
-        "tui",
+        "tu",
+        "i",
         "tion"
       ],
-      "stressIndex": 0,
+      "stressIndex": 1,
       "keywords": [
         "tuition",
         "campus"
@@ -1446,7 +1447,7 @@
         "upd",
         "ate"
       ],
-      "stressIndex": 0,
+      "stressIndex": 1,
       "keywords": [
         "update",
         "tech"
@@ -1651,7 +1652,7 @@
         "rep",
         "ort"
       ],
-      "stressIndex": 0,
+      "stressIndex": 1,
       "keywords": [
         "report",
         "office"
@@ -1998,8 +1999,7 @@
       "ipa": "/ʃɪft/",
       "meaning": "ca làm việc",
       "syllableBreakdown": [
-        "shif",
-        "t"
+        "shift"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -2812,10 +2812,10 @@
         "si",
         "ty"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "longSentence": "In a busy office meeting, teammates mention university when they update progress, share documents, and plan the next action items together.",
       "longSentenceVi": "Trong cuộc họp văn phòng bận rộn, đồng nghiệp nhắc đến đại học khi cập nhật tiến độ, chia sẻ tài liệu và lên kế hoạch việc tiếp theo.",
-      "pronunciationTip": "Focus on university /ˌjuːnɪˈvɜːsəti/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on university /ˌjuːnɪˈvɜːsəti/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -2912,14 +2912,14 @@
         "ta",
         "tion"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "keywords": [
         "presentation",
         "office"
       ],
       "longSentence": "In a busy office meeting, teammates mention presentation when they update progress, share documents, and plan the next action items together.",
       "longSentenceVi": "Trong cuộc họp văn phòng bận rộn, đồng nghiệp nhắc đến bài thuyết trình khi cập nhật tiến độ, chia sẻ tài liệu và lên kế hoạch việc tiếp theo.",
-      "pronunciationTip": "Focus on presentation /ˌprezənˈteɪʃən/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on presentation /ˌprezənˈteɪʃən/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -2986,14 +2986,14 @@
         "vi",
         "ty"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "keywords": [
         "productivity",
         "office"
       ],
       "longSentence": "In a busy office meeting, teammates mention productivity when they update progress, share documents, and plan the next action items together.",
       "longSentenceVi": "Trong cuộc họp văn phòng bận rộn, đồng nghiệp nhắc đến năng suất khi cập nhật tiến độ, chia sẻ tài liệu và lên kế hoạch việc tiếp theo.",
-      "pronunciationTip": "Focus on productivity /ˌprɒdʌkˈtɪvəti/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on productivity /ˌprɒdʌkˈtɪvəti/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -3386,14 +3386,14 @@
         "li",
         "ty"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "keywords": [
         "hospitality",
         "hospitality"
       ],
       "longSentence": "Hotel staff often use the word hospitality when they welcome guests, explain services politely, and make every visitor feel comfortable.",
       "longSentenceVi": "Nhân viên khách sạn thường dùng từ lòng mến khách khi chào đón khách, giải thích dịch vụ lịch sự và khiến mọi vị khách cảm thấy thoải mái.",
-      "pronunciationTip": "Focus on hospitality /ˌhɒspɪˈtæləti/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on hospitality /ˌhɒspɪˈtæləti/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -3423,14 +3423,14 @@
         "ta",
         "ry"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "keywords": [
         "complimentary",
         "hospitality"
       ],
       "longSentence": "Hotel staff often use the word complimentary when they welcome guests, explain services politely, and make every visitor feel comfortable.",
       "longSentenceVi": "Nhân viên khách sạn thường dùng từ miễn phí (dịch vụ) khi chào đón khách, giải thích dịch vụ lịch sự và khiến mọi vị khách cảm thấy thoải mái.",
-      "pronunciationTip": "Focus on complimentary /ˌkɒmplɪˈmentəri/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on complimentary /ˌkɒmplɪˈmentəri/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -3679,14 +3679,14 @@
         "li",
         "ty"
       ],
-      "stressIndex": 3,
+      "stressIndex": 2,
       "keywords": [
         "possibility",
         "general"
       ],
       "longSentence": "In everyday life, people often talk about possibility because it is useful and easy to remember in short conversations with friends.",
       "longSentenceVi": "Trong đời sống hằng ngày, mọi người thường nói về “possibility” (khả năng) vì nó hữu ích và dễ nhớ trong hội thoại ngắn với bạn bè.",
-      "pronunciationTip": "Focus on possibility /ˌpɒsəˈbɪləti/ — Nhấn âm 4.",
+      "pronunciationTip": "Focus on possibility /ˌpɒsəˈbɪləti/ — Nhấn âm 3.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -3995,11 +3995,10 @@
       "ipa": "/ˈtrʌbəlʃuːtɪŋ/",
       "meaning": "xử lý sự cố kỹ thuật",
       "syllableBreakdown": [
-        "troub",
-        "les",
-        "hoo",
-        "tin",
-        "g"
+        "trou",
+        "ble",
+        "shoot",
+        "ing"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -4036,12 +4035,11 @@
       "syllableBreakdown": [
         "pro",
         "fes",
-        "sio",
-        "na",
-        "lis",
-        "m"
+        "sion",
+        "al",
+        "ism"
       ],
-      "stressIndex": 5,
+      "stressIndex": 1,
       "keywords": [
         "professionalism",
         "attitude",
@@ -4050,7 +4048,7 @@
       ],
       "longSentence": "Demonstrating professionalism in the workplace means communicating respectfully, meeting every deadline, and maintaining a positive attitude under pressure.",
       "longSentenceVi": "Thể hiện tác phong chuyên nghiệp tại nơi làm việc có nghĩa là giao tiếp tôn trọng, hoàn thành mọi hạn chót và giữ thái độ tích cực dưới áp lực.",
-      "pronunciationTip": "Từ 6 âm tiết, dồn trọng âm vào âm 2 /ˈfeʃ/, đọc lướt các âm sau.",
+      "pronunciationTip": "Từ 5 âm tiết, dồn trọng âm vào âm 2 /ˈfeʃ/, đọc lướt các âm sau.",
       "blankSentence": null,
       "clue": null,
       "answer": null,
@@ -4154,7 +4152,7 @@
         "za",
         "tion"
       ],
-      "stressIndex": 1,
+      "stressIndex": 3,
       "keywords": [
         "authorization",
         "access",
@@ -4187,12 +4185,11 @@
       "ipa": "/ˌmænjʊˈfæktʃərɪŋ/",
       "meaning": "sản xuất / chế tạo công nghiệp",
       "syllableBreakdown": [
-        "ma",
-        "nu",
+        "man",
+        "u",
         "fac",
-        "tu",
-        "rin",
-        "g"
+        "tur",
+        "ing"
       ],
       "stressIndex": 2,
       "keywords": [

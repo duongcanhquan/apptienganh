@@ -1,7 +1,7 @@
 "use client";
 
 import confetti from "canvas-confetti";
-import { Volume2 } from "lucide-react";
+import { Check, Ear, Lightbulb, ListOrdered, Volume2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FeedbackStars } from "@/components/FeedbackStars";
 import { HighlightedTranscript } from "@/components/HighlightedTranscript";
@@ -81,12 +81,17 @@ export function M5QuestionResult() {
         <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-row items-center gap-2 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#ECFDF5] p-2 shadow-sm lg:col-span-3 lg:max-h-none lg:flex-col lg:justify-center lg:gap-1.5 lg:p-2.5">
           <div className="flex flex-col items-center gap-1">
             <p
-              className={`sq-ui rounded-full px-3 py-1 text-sm font-extrabold ${
+              className={`sq-ui inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold ${
                 passed
                   ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                   : "bg-rose-50 text-rose-800 ring-1 ring-rose-200"
               }`}
             >
+              {passed ? (
+                <Check className="h-4 w-4" aria-hidden />
+              ) : (
+                <X className="h-4 w-4" aria-hidden />
+              )}
               {passed ? "Đạt" : "Chưa đạt"}
             </p>
             <FeedbackStars count={stars} compact />
@@ -115,7 +120,8 @@ export function M5QuestionResult() {
           >
             <div className="sq-scroll min-h-0 flex-1 space-y-1 overflow-y-auto">
               <div>
-                <p className="sq-ui text-sm font-extrabold text-[#1E4FA3]">
+                <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
+                  <Ear className="h-4 w-4" aria-hidden />
                   Mình nghe được
                 </p>
                 {isRound4 && lastQuestionResult?.weakWords?.length ? (
@@ -136,7 +142,8 @@ export function M5QuestionResult() {
 
               {tip ? (
                 <div className="rounded-xl bg-[#E8F1FF] px-2.5 py-2 ring-1 ring-[#BFDBFE]">
-                  <p className="font-display text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
+                  <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
+                    <Lightbulb className="h-4 w-4" aria-hidden />
                     Thẻ Bí Kíp Sư Phạm
                   </p>
                   <p className="mt-0.5 text-sm leading-snug text-[#334155]">{tip}</p>
@@ -154,7 +161,8 @@ export function M5QuestionResult() {
               {isRound4 && lastQuestionResult?.expressionLadder ? (
                 <div className="space-y-1 rounded-xl bg-slate-50 p-2">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
+                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
+                      <ListOrdered className="h-4 w-4" aria-hidden />
                       Thang Diễn Đạt 3 Tầng
                     </p>
                     <button

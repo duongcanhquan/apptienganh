@@ -1,5 +1,6 @@
 "use client";
 
+import { Flag, Trophy } from "lucide-react";
 import { FeedbackStars } from "@/components/FeedbackStars";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
@@ -42,10 +43,12 @@ export function M6RoundResult() {
 
           <div className="mt-1.5 flex min-w-0 flex-1 flex-col items-center text-center md:mt-0 md:items-start md:text-left">
             <div className="w-full rounded-xl bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] px-3 py-2 text-white shadow-md">
-              <p className="font-display text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
+              <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-white/90">
+                <Flag className="h-4 w-4" aria-hidden />
                 Chương {currentRound} · {ROUND_LEVEL[currentRound]}
               </p>
-              <h2 className="font-display mt-0.5 text-lg font-extrabold md:text-xl">
+              <h2 className="font-display mt-0.5 inline-flex items-center gap-2 text-lg font-extrabold md:text-xl">
+                <Trophy className="h-5 w-5 text-[#FBBF24]" aria-hidden />
                 {meta.name} hoàn thành!
               </h2>
             </div>

@@ -10,6 +10,8 @@ export type EvaluateAudioRequest = {
 };
 
 export type EvaluateAudioResponse = {
+  /** False when no model listened — callers must keep the speech transcript. */
+  listened: boolean;
   actualHeard: string;
   pronunciationErrors: string[];
   intonationScore: number;
@@ -25,19 +27,15 @@ function clamp(n: unknown, min: number, max: number): number {
   return Math.max(min, Math.min(max, Math.round(v)));
 }
 
-function heuristic(body: EvaluateAudioRequest): EvaluateAudioResponse {
-  const expected = body.expectedText.trim();
-  const words = expected.split(/\s+/).filter(Boolean).length || 1;
+function heuristic(): EvaluateAudioResponse {
   return {
-    actualHeard: expected || "(không nghe rõ)",
-    pronunciationErrors: body.word
-      ? [`Kiểm tra lại trọng âm / âm cuối của “${body.word}”.`]
-      : ["Ngữ điệu hơi đều — hãy nhấn rõ từ khóa quan trọng."],
-    intonationScore: 62,
-    fluencyWpm: Math.min(140, Math.max(70, words * 18)),
-    improvedSentence: expected,
-    feedbackVi:
-      "Gemini multimodal chưa khả dụng — dùng đánh giá heuristic. Hãy đọc chậm, nhấn âm tiết vàng, và giữ nhịp câu.",
+    listened: false,
+    actualHeard: "",
+    pronunciationErrors: [],
+    intonationScore: 0,
+    fluencyWpm: 0,
+    improvedSentence: "",
+    feedbackVi: "",
     criticalError: false,
   };
 }
@@ -76,7 +74,7 @@ export async function POST(req: Request) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json(heuristic(payload));
+    return NextResponse.json(heuristic());
   }
 
   try {
@@ -119,7 +117,7 @@ Be concrete. Prefer 0-3 pronunciationErrors.`;
     const parsed =
       safeParseGeminiJson<Partial<EvaluateAudioResponse>>(text) ?? null;
     if (!parsed) {
-      return NextResponse.json(heuristic(payload));
+      return NextResponse.json(heuristic());
     }
     const errors = Array.isArray(parsed.pronunciationErrors)
       ? parsed.pronunciationErrors
@@ -129,8 +127,8 @@ Be concrete. Prefer 0-3 pronunciationErrors.`;
       : [];
 
     const result: EvaluateAudioResponse = {
-      actualHeard:
-        String(parsed.actualHeard ?? "").trim() || expectedText,
+      listened: true,
+      actualHeard: String(parsed.actualHeard ?? "").trim(),
       pronunciationErrors: errors,
       intonationScore: clamp(parsed.intonationScore, 0, 100),
       fluencyWpm: clamp(parsed.fluencyWpm, 40, 220),
@@ -148,6 +146,6 @@ Be concrete. Prefer 0-3 pronunciationErrors.`;
     return NextResponse.json(result);
   } catch (err) {
     console.error("[evaluate-audio]", err);
-    return NextResponse.json(heuristic(payload), { status: 200 });
+    return NextResponse.json(heuristic(), { status: 200 });
   }
 }

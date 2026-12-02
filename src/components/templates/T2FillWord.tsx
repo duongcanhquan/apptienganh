@@ -1,5 +1,6 @@
 "use client";
 
+import { CaseSensitive, Lightbulb, TextQuote } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { FlipTipCard } from "@/components/FlipTipCard";
@@ -279,7 +280,8 @@ export function T2FillWord({
             glow={wordPassed ? "correct" : "none"}
           >
             {revealedHint ? (
-              <p className="mb-2 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+              <p className="sq-ui mb-2 inline-flex items-center gap-1.5 self-center rounded-full bg-emerald-50 px-3 py-1 text-sm font-extrabold text-emerald-700 ring-1 ring-emerald-200">
+                <Lightbulb className="h-4 w-4" aria-hidden />
                 Boon Gợi ý: {revealedHint}
               </p>
             ) : null}
@@ -355,7 +357,8 @@ export function T2FillWord({
             </div>
             {showHint ? (
               <div className="mt-2 space-y-1 text-sm font-semibold text-[#D32F2F]">
-                <p>
+                <p className="sq-ui inline-flex items-center gap-1.5">
+                  <Lightbulb className="h-4 w-4" aria-hidden />
                   Gợi ý: “{answer ? `${answer[0].toUpperCase()}…` : "?"}”
                 </p>
                 {ipa ? (
@@ -384,11 +387,17 @@ export function T2FillWord({
                 />
               </div>
             ) : null}
-            <ol className="mt-2 flex justify-center gap-3 text-[11px] text-[#64748B]">
-              <li className={step === "word" ? "font-bold text-[#1E4FA3]" : ""}>
+            <ol className="sq-ui mt-2 flex justify-center gap-3 text-sm font-bold text-[#64748B]">
+              <li
+                className={`inline-flex items-center gap-1 ${step === "word" ? "text-[#1E4FA3]" : ""}`}
+              >
+                <CaseSensitive className="h-4 w-4" aria-hidden />
                 1. Từ {wordPassed ? "✓" : ""}
               </li>
-              <li className={step === "sentence" ? "font-bold text-[#1E4FA3]" : ""}>
+              <li
+                className={`inline-flex items-center gap-1 ${step === "sentence" ? "text-[#1E4FA3]" : ""}`}
+              >
+                <TextQuote className="h-4 w-4" aria-hidden />
                 2. Câu đầy đủ
               </li>
             </ol>

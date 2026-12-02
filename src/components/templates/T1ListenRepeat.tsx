@@ -1,5 +1,6 @@
 "use client";
 
+import { BookOpen, CaseSensitive, TextQuote } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FlipTipCard } from "@/components/FlipTipCard";
 import { HeardBanner } from "@/components/HeardBanner";
@@ -22,6 +23,7 @@ import {
   manualFail,
   manualPass,
   scoreRound1or2,
+  scoreShadowing,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { extractWrongWords } from "@/lib/sessionEngine";
@@ -165,7 +167,7 @@ export function T1ListenRepeat({
             act: 2,
             word,
           });
-          if (!audio) {
+          if (!audio?.listened) {
             enrichLastResult({ audioEnriching: false });
             return;
           }
@@ -197,7 +199,7 @@ export function T1ListenRepeat({
         act: 2,
         word,
       });
-      if (audio) {
+      if (audio?.listened) {
         pushIntonation(audio.intonationScore);
         if (audio.criticalError && attempt === 1) {
           pendingOutcomeRef.current = { outcome: withDuration, next: "retry" };
@@ -250,40 +252,14 @@ export function T1ListenRepeat({
       });
 
       if (longMode) {
-        const exp = speakTarget
-          .toLowerCase()
-          .replace(/[^a-z0-9\s']/g, " ")
-          .split(/\s+/)
-          .filter((w) => w.length > 2);
-        const heard = result.transcript
-          .toLowerCase()
-          .replace(/[^a-z0-9\s']/g, " ")
-          .split(/\s+/)
-          .filter(Boolean);
-        const hits = exp.filter((w) =>
-          heard.some((h) => h.includes(w) || w.includes(h)),
-        );
-        const ratio = exp.length ? hits.length / exp.length : 0;
-        const passed = ratio >= 0.45 && result.confidence >= 0.4;
-        const maxScore = question.points;
-        const raw = passed ? maxScore : 0;
-        const score = passed
-          ? attempt === 1
-            ? raw
-            : Math.round(raw * 0.5)
-          : 0;
         const longOutcome: ScoreOutcome = {
-          passed,
-          rawScore: raw,
-          maxScore,
-          score,
-          stars: score >= maxScore * 0.85 ? 3 : score > 0 ? 2 : 0,
-          heardText: result.transcript,
-          feedback: passed
-            ? "Shadowing tốt! Nối âm khá mượt."
-            : attempt === 1
-              ? "Thử lại — đọc chậm theo nhịp câu dài."
-              : "Gần rồi — nghe mẫu và luyện thêm nhé.",
+          ...scoreShadowing({
+            question,
+            expected: speakTarget,
+            transcript: result.transcript,
+            confidence: result.confidence,
+            attempt,
+          }),
           weakWords: extractWrongWords(speakTarget, result.transcript, 4),
         };
         void runAudioGate(
@@ -525,30 +501,33 @@ export function T1ListenRepeat({
               {question.longSentence ? (
                 <div className="mt-4 w-full max-h-[32vh] overflow-hidden rounded-2xl bg-[#E8F1FF] px-4 py-3 text-center md:px-6">
                   <div className="flex flex-wrap items-center justify-center gap-2">
-                    <p className="sq-ui text-sm font-extrabold text-[#1E4FA3]">
+                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
+                      <BookOpen className="h-4 w-4" aria-hidden />
                       Câu mẫu
                     </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setFocusSentence(false)}
-                        className={`sq-ui min-h-10 rounded-full px-4 text-sm font-extrabold ${
+                        className={`sq-ui inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold ${
                           !longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
+                        <CaseSensitive className="h-4 w-4" aria-hidden />
                         Luyện từ
                       </button>
                       <button
                         type="button"
                         onClick={() => setFocusSentence(true)}
-                        className={`sq-ui min-h-10 rounded-full px-4 text-sm font-extrabold ${
+                        className={`sq-ui inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold ${
                           longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
+                        <TextQuote className="h-4 w-4" aria-hidden />
                         Luyện câu
                       </button>
                     </div>

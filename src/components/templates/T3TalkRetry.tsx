@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Volume2 } from "lucide-react";
+import { Check, ListOrdered, MessageCircle, Repeat, Volume2 } from "lucide-react";
 import { HeardBanner } from "@/components/HeardBanner";
 import { HighlightedTranscript } from "@/components/HighlightedTranscript";
 import { LyonMascot, type LyonState } from "@/components/LyonMascot";
@@ -375,7 +375,7 @@ export function T3TalkRetry({
           expectedText: sample || ask,
           act: 4,
         });
-        if (!audio) return;
+        if (!audio?.listened) return;
         pushIntonation(audio.intonationScore);
         if (audio.criticalError) {
           setHoldIt({
@@ -709,7 +709,8 @@ export function T3TalkRetry({
 
                 {step === 1 ? (
                   <div className="rounded-xl bg-slate-50 p-2.5">
-                    <p className="font-display text-xs font-bold text-brand">
+                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
+                      <MessageCircle className="h-4 w-4" aria-hidden />
                       Bước 1 — Trả lời tự nhiên
                     </p>
                     <p className="mt-1 text-xs text-ink-muted">
@@ -720,7 +721,8 @@ export function T3TalkRetry({
 
                 {step === 2 && evaluation ? (
                   <div className="space-y-1.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-brand">
+                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
+                      <ListOrdered className="h-4 w-4" aria-hidden />
                       Expression Ladder · {evaluation.step1Score}/25
                     </p>
                     <div className="rounded-xl bg-white px-2.5 py-2 ring-1 ring-slate-100">
@@ -764,7 +766,8 @@ export function T3TalkRetry({
 
                 {step === 3 && evaluation ? (
                   <div className="rounded-xl bg-brand-soft p-2.5">
-                    <p className="font-display text-xs font-bold text-brand">
+                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
+                      <Repeat className="h-4 w-4" aria-hidden />
                       Bước 3 — Đọc lại · Lần {step3Attempt}/2
                     </p>
                     <p className="font-display mt-1 text-base font-black text-ink md:text-lg">

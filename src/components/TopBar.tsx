@@ -10,6 +10,7 @@ import {
   Mic2,
   Radio,
   TowerControl,
+  Trophy,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -156,7 +157,10 @@ export function TopBar({
         ) : null}
 
         <div className="rounded-lg bg-white/15 px-2 py-0.5 text-right backdrop-blur">
-          <p className="sq-ui text-[11px] font-bold uppercase tracking-wide text-white/90">Điểm</p>
+          <p className="sq-ui inline-flex items-center justify-end gap-1 text-[11px] font-bold uppercase tracking-wide text-white/90">
+            <Trophy className="h-3 w-3 text-[#FBBF24]" aria-hidden />
+            Điểm
+          </p>
           <p className="font-display text-base font-black leading-none md:text-lg">
             {score}
           </p>

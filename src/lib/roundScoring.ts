@@ -9,6 +9,18 @@ import { starsFromRatio } from "@/lib/scoring";
 export const ROUND1_CONFIDENCE = 0.6;
 export const ROUND2_CONFIDENCE = 0.7;
 export const ROUND3_SENTENCE_RATIO = 0.7;
+/** Long-sentence shadowing uses the same overlap bar as a full sentence. */
+export const SHADOW_SENTENCE_RATIO = 0.7;
+
+/**
+ * Browsers often report confidence 0 when they have no score at all.
+ * A missing score must not fail a correct transcript, and must not be
+ * treated as a measured pass either — the transcript check still applies.
+ */
+export function confidenceAllows(confidence: number, threshold: number): boolean {
+  if (!(confidence > 0)) return true;
+  return confidence >= threshold;
+}
 
 export type AttemptNumber = 1 | 2;
 
@@ -66,7 +78,7 @@ export function scoreRound1or2(params: {
   const threshold =
     question.round === 2 ? ROUND2_CONFIDENCE : ROUND1_CONFIDENCE;
   const wordOk = includesWord(transcript, expected);
-  const confOk = confidence >= threshold;
+  const confOk = confidenceAllows(confidence, threshold);
   const passed = wordOk && confOk;
 
   if (passed) {
@@ -101,6 +113,40 @@ export function scoreRound1or2(params: {
         ? "Almost! Listen again."
         : "Not quite. Here’s the model again.",
     detail: reason,
+  };
+}
+
+export function scoreShadowing(params: {
+  question: Question;
+  expected: string;
+  transcript: string;
+  confidence: number;
+  attempt: AttemptNumber;
+}): ScoreOutcome {
+  const ratio = sentenceMatchRatio(params.expected, params.transcript);
+  const passed =
+    ratio >= SHADOW_SENTENCE_RATIO &&
+    confidenceAllows(params.confidence, ROUND1_CONFIDENCE);
+  const maxScore = params.question.points;
+  const rawScore = passed ? maxScore : 0;
+  const { score, stars } = applyAttemptMultiplier(
+    rawScore,
+    maxScore,
+    params.attempt,
+  );
+  return {
+    passed,
+    rawScore,
+    maxScore,
+    score,
+    stars,
+    heardText: params.transcript || "—",
+    feedback: passed
+      ? "Shadowing tốt! Nối âm khá mượt."
+      : params.attempt === 1
+        ? "Thử lại — đọc chậm theo nhịp câu dài."
+        : "Gần rồi — nghe mẫu và luyện thêm nhé.",
+    detail: `Khớp câu ${Math.round(ratio * 100)}%`,
   };
 }
 

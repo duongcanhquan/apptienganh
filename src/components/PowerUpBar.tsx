@@ -1,6 +1,6 @@
 "use client";
 
-import { Lightbulb, RefreshCw, Turtle } from "lucide-react";
+import { LifeBuoy, Lightbulb, RefreshCw, Turtle } from "lucide-react";
 
 type Props = {
   slowMo: boolean;
@@ -30,7 +30,8 @@ export function PowerUpBar({
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-1 md:justify-start md:gap-1.5">
-      <span className="mr-0.5 hidden text-[10px] font-bold uppercase tracking-wider text-[#94A3B8] sm:inline">
+      <span className="sq-ui mr-0.5 hidden items-center gap-1 text-xs font-extrabold text-[#334155] sm:inline-flex">
+        <LifeBuoy className="h-3.5 w-3.5 text-[#1E4FA3]" aria-hidden />
         Trợ giúp
       </span>
       <button

@@ -260,6 +260,20 @@ html.sq-perf-low .ambient-blob {
   touch-action: manipulation;
 }
 
+.sq-stage button,
+.sq-stage a,
+.sq-stage [role="button"] {
+  cursor: pointer;
+}
+.sq-stage button:disabled {
+  cursor: not-allowed;
+}
+.sq-stage button:focus-visible,
+.sq-stage a:focus-visible {
+  outline: 2px solid #1e4fa3;
+  outline-offset: 2px;
+}
+
 /* Practice screens: keep the card in the middle of a wide display */
 .sq-play-stage {
   display: grid;

@@ -1,5 +1,6 @@
 "use client";
 
+import { Home } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { ScreenShell } from "@/components/ScreenShell";
 import { TopBar } from "@/components/TopBar";
@@ -94,7 +95,10 @@ export function M4Question() {
             Bộ lọc quá chặt hoặc kho câu đã dùng hết. Hãy thoát về sảnh và chọn
             lại chuyên ngành / độ khó.
           </p>
-          <Button onClick={requestHome}>Về sảnh M0</Button>
+          <Button onClick={requestHome}>
+            <Home className="h-4 w-4" aria-hidden />
+            Về sảnh
+          </Button>
         </div>
         <ConfirmHomeModal
           open={showHomeConfirm}

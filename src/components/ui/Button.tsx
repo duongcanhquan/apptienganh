@@ -37,7 +37,7 @@ export function Button({
 
   return (
     <button
-      className={`btn-3d sq-ui inline-flex items-center justify-center gap-2 font-extrabold disabled:pointer-events-none disabled:opacity-50 ${sizeClass} ${variants[variant]} ${className}`}
+      className={`btn-3d sq-ui inline-flex cursor-pointer items-center justify-center gap-2 font-extrabold disabled:pointer-events-none disabled:opacity-50 ${sizeClass} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}
