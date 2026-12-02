@@ -1,6 +1,7 @@
 "use client";
 
 import { Flag, Trophy } from "lucide-react";
+import { VietMyLogo } from "@/components/BrandLogos";
 import { FeedbackStars } from "@/components/FeedbackStars";
 import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
@@ -30,6 +31,9 @@ export function M6RoundResult() {
 
   return (
     <ScreenShell>
+      <div className="mb-1 flex h-14 shrink-0 items-center">
+        <VietMyLogo size="sm" className="!h-12" />
+      </div>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
         <div className="sq-bento-card sq-desktop-fit flex w-full max-w-3xl flex-col overflow-hidden p-2.5 md:flex-row md:items-center md:gap-4 md:p-4">
           <div className="flex shrink-0 flex-col items-center gap-1.5 md:w-[36%]">

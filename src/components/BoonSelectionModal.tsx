@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { VietMyLogo } from "@/components/BrandLogos";
 import { BOON_CATALOG, type BoonId } from "@/lib/boons";
 
 type Props = {
@@ -15,6 +16,13 @@ export function BoonSelectionModal({ open, offer, onSelect }: Props) {
   const [picked, setPicked] = useState<BoonId | null>(null);
   const [hover, setHover] = useState<BoonId | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    setFlipped({});
+    setPicked(null);
+    setHover(null);
+  }, [open]);
+
   if (!open) return null;
 
   return (
@@ -24,6 +32,9 @@ export function BoonSelectionModal({ open, offer, onSelect }: Props) {
         animate={{ opacity: 1, y: 0, scale: 1 }}
         className="w-full max-w-3xl rounded-2xl border border-white/20 bg-gradient-to-b from-[#1E4FA3] via-[#123A7A] to-[#0B1220] p-3 text-white shadow-2xl md:p-5"
       >
+        <div className="mb-2 flex justify-center">
+          <VietMyLogo size="sm" className="!h-12" />
+        </div>
         <p className="font-display text-center text-[10px] font-bold uppercase tracking-[0.22em] text-amber-200">
           Roguelike Skill Boons
         </p>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { VietMyLogo } from "@/components/BrandLogos";
 import { Button } from "./Button";
 
 type Props = {
@@ -19,8 +20,9 @@ export function Modal({ open, title, children, onClose, actions }: Props) {
         aria-modal="true"
         className="w-full max-w-lg rounded-3xl border border-white/70 bg-white/95 p-6 shadow-2xl shadow-blue-900/15 backdrop-blur-md md:p-8"
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="font-display text-2xl font-black text-brand md:text-3xl">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <VietMyLogo size="sm" className="!h-12 shrink-0" />
+          <h2 className="min-w-0 flex-1 font-display text-xl font-black text-brand md:text-2xl">
             {title}
           </h2>
           {onClose ? (

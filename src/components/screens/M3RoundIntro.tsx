@@ -49,9 +49,9 @@ export function M3RoundIntro() {
 
   return (
     <ScreenShell>
-      <div className="mb-1.5 flex h-9 shrink-0 items-center justify-between gap-2">
+      <div className="mb-1.5 flex h-14 shrink-0 items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <VietMyLogo size="xs" className="!h-8 shadow-sm" />
+          <VietMyLogo size="sm" className="!h-12 shadow-sm" />
           <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
             <Flag className="h-4 w-4" aria-hidden />
             Chương {currentRound}/4

@@ -28,9 +28,9 @@ export function FeedbackStars({
             }
             transition={{
               delay: on ? i * 0.18 : 0,
-              type: "spring",
-              stiffness: 420,
-              damping: 14,
+              type: "tween",
+              duration: 0.45,
+              ease: "easeOut",
             }}
             className={on ? "text-gold-bright drop-shadow" : "text-black/15"}
           >

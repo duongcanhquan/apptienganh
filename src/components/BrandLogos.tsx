@@ -77,9 +77,9 @@ export function EQuestLogo({
 /** Header M0: trường + Speak Quest — gọn cho laptop ngắn */
 export function HomeBrandHeader({ actions }: { actions?: ReactNode }) {
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-2 md:h-14">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-2 md:h-[4.5rem]">
       <div className="flex min-w-0 items-center gap-2 md:gap-2.5">
-        <VietMyLogo size="xs" priority className="shrink-0 !h-9 md:!h-10" />
+        <VietMyLogo size="sm" priority className="shrink-0 !h-14 md:!h-16" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <h1 className="font-display truncate text-xl font-extrabold leading-none tracking-tight text-[#0B1220] md:text-2xl">
@@ -138,18 +138,7 @@ export function ScorecardBrandLockup() {
   );
 }
 
-/** Logo nhỏ trên TopBar sáng */
+/** Logo Việt Mỹ trên thanh chơi — luôn hiện, kể cả màn hẹp. */
 export function TopBarBrandMark() {
-  return (
-    <div className="relative hidden h-8 w-11 shrink-0 overflow-hidden rounded-xl border border-white/40 bg-white/95 sm:block">
-      <Image
-        src={BRAND_ASSETS.vietmyBlue}
-        alt=""
-        fill
-        sizes="44px"
-        className="object-contain p-0.5"
-        aria-hidden
-      />
-    </div>
-  );
+  return <VietMyLogo size="xs" className="shrink-0 !h-9 !rounded-lg md:!h-11" />;
 }

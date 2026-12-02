@@ -210,13 +210,13 @@ export function M7Summary() {
                 src={BRAND_ASSETS.vietmyBlue}
                 alt="Cao đẳng Việt Mỹ"
                 crossOrigin="anonymous"
-                className="h-7 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
+                className="h-14 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
               />
               <img
                 src={BRAND_ASSETS.equest}
                 alt="EQuest"
                 crossOrigin="anonymous"
-                className="h-7 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
+                className="h-14 w-auto rounded-lg border border-slate-200/70 bg-white object-contain p-0.5 shadow-sm"
               />
             </div>
 

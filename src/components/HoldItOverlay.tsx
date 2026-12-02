@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { VietMyLogo } from "@/components/BrandLogos";
 import { Button } from "@/components/ui/Button";
 
 type Props = {
@@ -35,6 +36,9 @@ export function HoldItOverlay({
         }}
         transition={{ duration: 0.55 }}
       >
+        <div className="mb-3 flex justify-center">
+          <VietMyLogo size="xs" className="!h-12" />
+        </div>
         <p className="font-display text-center text-xs font-black uppercase tracking-[0.2em] text-accent">
           CHỜ ĐÃ! · HOLD IT!
         </p>

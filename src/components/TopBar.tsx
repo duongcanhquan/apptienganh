@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { TopBarBrandMark } from "@/components/BrandLogos";
 import { ProgressDots } from "./ProgressDots";
 import { ACT_META, type RoundNumber } from "@/types/game";
 
@@ -90,6 +91,7 @@ export function TopBar({
       }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-1 md:gap-1.5">
+        <TopBarBrandMark />
         <button
           type="button"
           onClick={onExit}
@@ -100,7 +102,7 @@ export function TopBar({
           <Home className="h-3.5 w-3.5" strokeWidth={2.4} />
         </button>
         <span
-          className={`sq-ui inline-flex max-w-[46vw] items-center gap-1 truncate rounded-full px-2.5 py-1 text-xs font-extrabold ring-1 md:max-w-none md:px-3 md:text-sm ${badge}`}
+          className={`sq-ui inline-flex min-w-0 items-center gap-1 truncate rounded-full px-2 py-1 text-xs font-extrabold ring-1 md:px-3 md:text-sm ${badge}`}
         >
           <Icon className="h-3 w-3 shrink-0" />
           <span className="truncate">
@@ -113,11 +115,7 @@ export function TopBar({
         <ProgressDots current={q} total={totalQuestions} />
       </div>
 
-      <div className="relative flex flex-1 items-center justify-end gap-1 md:gap-1.5">
-        <div className="sm:hidden">
-          <ProgressDots current={q} total={totalQuestions} />
-        </div>
-
+      <div className="relative flex shrink-0 items-center justify-end gap-1 md:gap-1.5">
         <div className="flex items-center gap-0.5 rounded-lg bg-white/15 px-1.5 py-0.5 backdrop-blur">
           {[0, 1, 2].map((i) => (
             <motion.span
@@ -127,7 +125,7 @@ export function TopBar({
                   ? { scale: [1, 1.35, 0.6], rotate: [0, -18, 12], opacity: [1, 1, 0.35] }
                   : { scale: 1, opacity: 1 }
               }
-              transition={{ duration: 0.45 }}
+              transition={{ type: "tween", duration: 0.45 }}
             >
               <Heart
                 className={`h-3.5 w-3.5 ${

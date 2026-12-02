@@ -65,6 +65,12 @@ export function M5QuestionResult() {
     frame();
   }, [passed, lastQuestionResult?.questionId]);
 
+  useEffect(() => {
+    if (!passed) return;
+    const timer = window.setTimeout(() => continueAfterQuestion(), 1600);
+    return () => window.clearTimeout(timer);
+  }, [passed, lastQuestionResult?.questionId, continueAfterQuestion]);
+
   return (
     <ScreenShell className="!gap-0">
       <TopBar
@@ -184,7 +190,7 @@ export function M5QuestionResult() {
                   </div>
                   <p className="text-[11px] text-[#64748B] line-clamp-2">
                     <span className="font-bold text-[#94A3B8]">1 · </span>
-                    {lastQuestionResult.expressionLadder.userSaid.replace(
+                    {String(lastQuestionResult.expressionLadder.userSaid ?? "").replace(
                       /【|】/g,
                       "",
                     )}
@@ -242,10 +248,15 @@ export function M5QuestionResult() {
               ) : null}
             </div>
 
-            <div className="mt-2 shrink-0">
+            <div className="mt-2 shrink-0 space-y-1">
               <Button onClick={continueAfterQuestion} className="w-full">
                 Câu tiếp theo →
               </Button>
+              {passed ? (
+                <p className="sq-ui text-center text-xs font-bold text-[#64748B]">
+                  Đọc đúng — tự sang câu sau
+                </p>
+              ) : null}
             </div>
           </GameCard>
         </section>

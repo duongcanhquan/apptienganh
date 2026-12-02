@@ -128,16 +128,6 @@ export function T2FillWord({
         return;
       }
 
-      if (!outcome.passed) {
-        await playText(`The word is ${answer}. ${fullSentence}`, {
-          rate: 1,
-        }).catch(() => undefined);
-      } else {
-        await playText(`Yes! The word is ${answer}. ${fullSentence}`, {
-          rate: 1,
-        }).catch(() => undefined);
-      }
-
       adjustPartnerTrust(
         trustDeltaFromTranscript(heardText, null, question.keywords) +
           (wordOk && sentenceOk ? 10 : wordOk ? 3 : -12),
@@ -145,6 +135,10 @@ export function T2FillWord({
       onComplete(outcome);
       finishingRef.current = false;
       setBusy(false);
+      void playText(
+        `${outcome.passed ? "Yes! " : ""}The word is ${answer}. ${fullSentence}`,
+        { rate: 1 },
+      ).catch(() => undefined);
     },
     [
       adjustPartnerTrust,
@@ -453,12 +447,10 @@ export function T2FillWord({
             resetAttemptLocal();
             return;
           }
-          void (async () => {
-            await playText(`The word is ${answer}. ${fullSentence}`, {
-              rate: 1,
-            }).catch(() => undefined);
-            onComplete(outcome);
-          })();
+          onComplete(outcome);
+          void playText(`The word is ${answer}. ${fullSentence}`, {
+            rate: 1,
+          }).catch(() => undefined);
         }}
       />
     </div>

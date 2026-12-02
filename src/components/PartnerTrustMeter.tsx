@@ -84,7 +84,7 @@ export function PartnerTrustMeter({ trust, topic, className = "" }: Props) {
       <motion.div
         key={happy ? "happy" : "mad"}
         animate={{ scale: [1, 1.08, 1], rotate: happy ? [0, -4, 4, 0] : [0, 3, -3, 0] }}
-        transition={{ duration: 0.45 }}
+        transition={{ type: "tween", duration: 0.45 }}
         className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-2xl"
         aria-hidden
       >

@@ -65,6 +65,7 @@ function CelebrateStars() {
             scale: [0.4, 1.1, 0.85],
           }}
           transition={{
+            type: "tween",
             duration: 1.4,
             repeat: Infinity,
             delay: s.delay,
@@ -122,7 +123,11 @@ export function LyonMascot({
         <motion.div
           className={`absolute inset-0 rounded-full bg-gradient-to-b blur-xl ${AURA[state]}`}
           animate={{ opacity: [0.5, 0.9, 0.5], scale: pulse }}
-          transition={{ duration: state === "listening" ? 0.4 : 2.2, repeat: Infinity }}
+          transition={{
+            type: "tween",
+            duration: state === "listening" ? 0.4 : 2.2,
+            repeat: Infinity,
+          }}
         />
 
         {state === "celebrate" || isFever ? <CelebrateStars /> : null}

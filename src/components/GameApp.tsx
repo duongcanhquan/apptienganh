@@ -1,6 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActTransitionBanner } from "@/components/ActTransitionBanner";
 import { BoonSelectionModal } from "@/components/BoonSelectionModal";
@@ -76,20 +75,14 @@ function ScreenRouter() {
   return (
     <>
       <DynamicBackground screen={screen} round={currentRound} />
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={screen}
-          className={`relative h-[100dvh] w-full overflow-hidden ${
-            feverMode ? "fever-frame" : ""
-          }`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.28 }}
-        >
-          {content}
-        </motion.div>
-      </AnimatePresence>
+      <div
+        key={screen}
+        className={`relative h-[100dvh] w-full overflow-hidden ${
+          feverMode ? "fever-frame" : ""
+        }`}
+      >
+        {content}
+      </div>
       <ActTransitionBanner act={transitionAct} onDone={clearTransition} />
       <BoonSelectionModal
         open={showBoonSelect}

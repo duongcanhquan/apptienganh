@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect } from "react";
+import { VietMyLogo } from "@/components/BrandLogos";
 import { LyonMascot } from "@/components/LyonMascot";
 import { playWhoosh } from "@/lib/sfx";
 import { ACT_META, type RoundNumber } from "@/types/game";
@@ -88,6 +89,7 @@ export function ActTransitionBanner({
             exit={{ scale: 1.04, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 22, delay: 0.1 }}
           >
+            <VietMyLogo size="sm" className="mb-2 !h-14" />
             <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1E4FA3] to-[#2563EB] text-white shadow-lg">
               <Icon className="h-7 w-7" />
             </div>
