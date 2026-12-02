@@ -27,7 +27,7 @@ import {
 import { extractWrongWords } from "@/lib/sessionEngine";
 import { playRetry } from "@/lib/sfx";
 import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
-import { shouldAvoidParallelMicCapture, isTouchMobile } from "@/lib/mobileMedia";
+import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
 
@@ -315,35 +315,9 @@ export function T1ListenRepeat({
     setFocusSentence(mode === "long-shadowing" && Boolean(question.longSentence));
     speech.reset();
     stopSpeaking();
-    const ac = new AbortController();
-    (async () => {
-      // Mobile browsers block autoplay outside the tap gesture — ask user to tap Listen
-      if (isTouchMobile()) {
-        setStatus(null);
-        setBusy(false);
-        return;
-      }
-      setBusy(true);
-      try {
-        const rate = isRound2 ? 0.75 : 1;
-        if (word) {
-          await playSample(question.id, word, { rate, signal: ac.signal });
-        }
-        if (question.longSentence && !ac.signal.aborted) {
-          await playText(question.longSentence, {
-            rate: mode === "long-shadowing" ? 0.85 : 0.95,
-            signal: ac.signal,
-          });
-        }
-      } catch {
-        /* abort / autoplay blocked */
-      } finally {
-        if (!ac.signal.aborted) setBusy(false);
-      }
-    })();
+    setBusy(false);
     const micRec = micRecRef.current;
     return () => {
-      ac.abort();
       stopSpeaking();
       void micRec.stop().catch(() => undefined);
     };
@@ -466,8 +440,8 @@ export function T1ListenRepeat({
         />
       </div>
 
-      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1 overflow-hidden px-2 py-1 md:gap-1.5 md:px-2.5 lg:grid-cols-12">
-        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-1.5 shadow-sm lg:col-span-3">
+      <div className="sq-play-stage sq-desktop-fit">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
@@ -503,19 +477,19 @@ export function T1ListenRepeat({
           </div>
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
-          <GameCard className="relative flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-center md:!p-3">
-            <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
-              <p className="font-display text-[clamp(1.35rem,3.2vmin,2.35rem)] font-extrabold leading-none text-[#0B1220]">
+        <section className="flex min-h-0 flex-col overflow-hidden">
+          <GameCard className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden !p-4 text-center md:!p-6">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
+              <p className="font-display text-[clamp(2.75rem,6vw,4.75rem)] font-extrabold leading-none tracking-tight text-[#0B1220]">
                 {word}
               </p>
               {question.ipa ? (
-                <p className="sq-ipa-pill font-ipa mt-1.5 text-sm">
+                <p className="font-ipa mt-2 text-center text-[clamp(1.35rem,2.4vw,2rem)] font-semibold leading-tight text-[#1E4FA3]">
                   {question.ipa}
                 </p>
               ) : null}
               {question.meaning ? (
-                <p className="mt-1 text-sm text-[#52627A]">
+                <p className="sq-ui mt-2 text-center text-lg font-bold text-[#334155] md:text-xl">
                   {question.meaning}
                 </p>
               ) : null}
@@ -549,33 +523,33 @@ export function T1ListenRepeat({
               />
 
               {question.longSentence ? (
-                <div className="mt-1 max-h-[28vh] overflow-hidden rounded-xl bg-[#E8F1FF] px-2 py-1.5 text-left md:px-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-display text-[10px] font-bold uppercase tracking-wider text-[#1E4FA3]">
+                <div className="mt-4 w-full max-h-[32vh] overflow-hidden rounded-2xl bg-[#E8F1FF] px-4 py-3 text-center md:px-6">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <p className="sq-ui text-sm font-extrabold text-[#1E4FA3]">
                       Câu mẫu
                     </p>
-                    <div className="flex gap-1">
+                    <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setFocusSentence(false)}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`sq-ui min-h-10 rounded-full px-4 text-sm font-extrabold ${
                           !longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
-                        Từ
+                        Luyện từ
                       </button>
                       <button
                         type="button"
                         onClick={() => setFocusSentence(true)}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        className={`sq-ui min-h-10 rounded-full px-4 text-sm font-extrabold ${
                           longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
                         }`}
                       >
-                        Câu
+                        Luyện câu
                       </button>
                     </div>
                   </div>
@@ -592,11 +566,11 @@ export function T1ListenRepeat({
                     <LivePromptHighlight
                       text={question.longSentence}
                       heard={speech.heardText}
-                      className="mt-1 text-sm font-medium md:text-base"
+                      className="mt-2 text-center text-lg font-semibold leading-relaxed text-[#0B1220] md:text-xl"
                     />
                   )}
                   {question.longSentenceVi ? (
-                    <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    <p className="sq-ui mt-2 text-center text-base font-semibold text-[#475569]">
                       {question.longSentenceVi}
                     </p>
                   ) : null}

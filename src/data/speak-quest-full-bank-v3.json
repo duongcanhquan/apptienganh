@@ -868,7 +868,7 @@
       "meaning": "cuộc họp",
       "syllableBreakdown": [
         "mee",
-        "tin"
+        "ting"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -1004,7 +1004,7 @@
       "meaning": "bài giảng",
       "syllableBreakdown": [
         "lec",
-        "tur"
+        "ture"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -1342,7 +1342,7 @@
       "meaning": "đặt chỗ",
       "syllableBreakdown": [
         "boo",
-        "kin"
+        "king"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -1546,7 +1546,7 @@
       "meaning": "dịch vụ",
       "syllableBreakdown": [
         "ser",
-        "vic"
+        "vice"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -1615,7 +1615,7 @@
       "meaning": "dự án",
       "syllableBreakdown": [
         "pro",
-        "jec"
+        "ject"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -2245,7 +2245,8 @@
       "syllableBreakdown": [
         "com",
         "for",
-        "tab"
+        "ta",
+        "ble"
       ],
       "stressIndex": 0,
       "longSentence": "In this situation, \"comfortable\" is a useful word for clear communication.",
@@ -2279,8 +2280,8 @@
       "syllableBreakdown": [
         "en",
         "vi",
-        "ro",
-        "nm"
+        "ron",
+        "ment"
       ],
       "stressIndex": 1,
       "longSentence": "In a tech project standup, engineers say environment when they report bugs, deploy updates, and check whether the system is stable today.",
@@ -2312,11 +2313,11 @@
       "ipa": "/prəˌnʌnsiˈeɪʃən/",
       "meaning": "phát âm",
       "syllableBreakdown": [
-        "pr",
-        "on",
-        "un",
+        "pro",
+        "nun",
         "ci",
-        "at"
+        "a",
+        "tion"
       ],
       "stressIndex": 3,
       "longSentence": "In a busy office meeting, teammates mention pronunciation when they update progress, share documents, and plan the next action items together.",
@@ -2455,9 +2456,9 @@
       "meaning": "sự phát triển",
       "syllableBreakdown": [
         "de",
-        "ve",
-        "lo",
-        "pm"
+        "vel",
+        "op",
+        "ment"
       ],
       "stressIndex": 1,
       "longSentence": "In a busy office meeting, teammates mention development when they update progress, share documents, and plan the next action items together.",
@@ -2491,7 +2492,8 @@
       "syllableBreakdown": [
         "tem",
         "per",
-        "atu"
+        "a",
+        "ture"
       ],
       "stressIndex": 0,
       "longSentence": "Could you please explain \"temperature\" in a simple sentence?",
@@ -2559,8 +2561,9 @@
       "meaning": "văn học",
       "syllableBreakdown": [
         "lit",
-        "era",
-        "tur"
+        "er",
+        "a",
+        "ture"
       ],
       "stressIndex": 0,
       "longSentence": "In a busy office meeting, teammates mention literature when they update progress, share documents, and plan the next action items together.",
@@ -2734,9 +2737,9 @@
       "ipa": "/ˌʌndəˈstænd/",
       "meaning": "hiểu",
       "syllableBreakdown": [
-        "und",
-        "ers",
-        "tan"
+        "un",
+        "der",
+        "stand"
       ],
       "stressIndex": 2,
       "longSentence": "During a job interview, candidates should pronounce understand carefully and use it in a complete sentence that shows real experience.",
@@ -3017,8 +3020,8 @@
         "ne",
         "go",
         "ti",
-        "at",
-        "io"
+        "a",
+        "tion"
       ],
       "stressIndex": 3,
       "keywords": [
@@ -3086,9 +3089,9 @@
       "ipa": "/əˈsaɪnmənt/",
       "meaning": "bài tập",
       "syllableBreakdown": [
-        "ass",
-        "ign",
-        "men"
+        "as",
+        "sign",
+        "ment"
       ],
       "stressIndex": 1,
       "keywords": [
@@ -3157,11 +3160,11 @@
       "ipa": "/ˌɔːriənˈteɪʃən/",
       "meaning": "định hướng",
       "syllableBreakdown": [
-        "or",
-        "ie",
-        "nt",
-        "at",
-        "io"
+        "o",
+        "ri",
+        "en",
+        "ta",
+        "tion"
       ],
       "stressIndex": 3,
       "keywords": [
@@ -3307,8 +3310,8 @@
       "meaning": "sự tự tin",
       "syllableBreakdown": [
         "con",
-        "fid",
-        "enc"
+        "fi",
+        "dence"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -3743,9 +3746,9 @@
       "ipa": "/ɪmˈpruːvmənt/",
       "meaning": "sự cải thiện",
       "syllableBreakdown": [
-        "imp",
-        "rov",
-        "eme"
+        "im",
+        "prove",
+        "ment"
       ],
       "stressIndex": 1,
       "keywords": [
@@ -3888,7 +3891,7 @@
       "syllableBreakdown": [
         "res",
         "tau",
-        "ran"
+        "rant"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -3923,7 +3926,7 @@
       "syllableBreakdown": [
         "da",
         "ta",
-        "ba"
+        "base"
       ],
       "stressIndex": 0,
       "keywords": [
@@ -4112,7 +4115,7 @@
       "syllableBreakdown": [
         "res",
         "tau",
-        "ran"
+        "rant"
       ],
       "stressIndex": 0,
       "keywords": [

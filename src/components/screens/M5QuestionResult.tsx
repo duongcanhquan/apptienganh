@@ -80,6 +80,15 @@ export function M5QuestionResult() {
       <div className="sq-desktop-fit mt-1 grid min-h-0 flex-1 grid-cols-1 gap-1.5 overflow-hidden lg:grid-cols-12 lg:gap-2">
         <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-row items-center gap-2 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#ECFDF5] p-2 shadow-sm lg:col-span-3 lg:max-h-none lg:flex-col lg:justify-center lg:gap-1.5 lg:p-2.5">
           <div className="flex flex-col items-center gap-1">
+            <p
+              className={`sq-ui rounded-full px-3 py-1 text-sm font-extrabold ${
+                passed
+                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                  : "bg-rose-50 text-rose-800 ring-1 ring-rose-200"
+              }`}
+            >
+              {passed ? "Đạt" : "Chưa đạt"}
+            </p>
             <FeedbackStars count={stars} compact />
             <p className="font-display text-xl font-black text-[#10B981] md:text-2xl">
               +{lastQuestionResult?.score ?? 0}
@@ -106,7 +115,7 @@ export function M5QuestionResult() {
           >
             <div className="sq-scroll min-h-0 flex-1 space-y-1 overflow-y-auto">
               <div>
-                <p className="font-display text-[10px] font-bold uppercase tracking-wide text-[#1E4FA3]">
+                <p className="sq-ui text-sm font-extrabold text-[#1E4FA3]">
                   Mình nghe được
                 </p>
                 {isRound4 && lastQuestionResult?.weakWords?.length ? (

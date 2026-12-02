@@ -35,8 +35,8 @@ export function SampleListenBar({
   };
 
   const base = dense
-    ? "btn-3d inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold shadow-sm disabled:opacity-45"
-    : "btn-3d inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-sm disabled:opacity-45";
+    ? "btn-3d sq-ui inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-base font-extrabold shadow-sm disabled:opacity-45"
+    : "btn-3d sq-ui inline-flex min-h-12 items-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold shadow-md disabled:opacity-45";
 
   return (
     <div

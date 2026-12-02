@@ -53,8 +53,10 @@ body {
     linear-gradient(160deg, #eef4ff 0%, #f7f9fc 42%, #eef2ff 100%);
   color: var(--ink);
   font-family: var(--font-body), "Be Vietnam Pro", system-ui, sans-serif;
-  font-size: clamp(13px, 0.85vw + 10px, 16px);
-  letter-spacing: 0.01em;
+  font-size: clamp(15px, 0.35vw + 14px, 17px);
+  font-weight: 500;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
 }
 
 html.sq-perf-low .backdrop-blur-md,
@@ -79,7 +81,14 @@ html.sq-perf-low .ambient-blob {
 
 .font-display {
   font-family: var(--font-display), Sora, system-ui, sans-serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
+}
+
+/* Vietnamese UI labels — Be Vietnam Pro keeps dấu rõ, không fallback font Latin */
+.sq-ui {
+  font-family: var(--font-body), "Be Vietnam Pro", system-ui, sans-serif;
+  letter-spacing: 0;
+  font-weight: 700;
 }
 
 .font-ipa {
@@ -251,6 +260,30 @@ html.sq-perf-low .ambient-blob {
   touch-action: manipulation;
 }
 
+/* Practice screens: keep the card in the middle of a wide display */
+.sq-play-stage {
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  overflow: hidden;
+  padding: 0.35rem 0.75rem 0.25rem;
+  justify-content: center;
+}
+@media (min-width: 1024px) {
+  .sq-play-stage {
+    grid-template-columns: 13.5rem minmax(0, 48rem);
+    align-items: stretch;
+  }
+}
+
+/* Remaining 8–11px labels across play screens stay readable */
+.sq-stage :where(.text-\[8px\], .text-\[10px\], .text-\[11px\]) {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
 .sq-scroll {
   overflow: auto;
   overscroll-behavior: contain;
@@ -299,7 +332,7 @@ html.sq-perf-low .ambient-blob {
 /* Laptop / short viewport density (1366×768, 125% scaling) */
 @media (max-height: 900px) {
   body {
-    font-size: 13.5px;
+    font-size: 15px;
   }
   .sq-bento-card {
     border-radius: 16px;
@@ -311,7 +344,7 @@ html.sq-perf-low .ambient-blob {
 
 @media (max-height: 820px) {
   body {
-    font-size: 13px;
+    font-size: 14.5px;
   }
   .sq-compact-gap {
     gap: 0.4rem !important;
@@ -320,7 +353,7 @@ html.sq-perf-low .ambient-blob {
 
 @media (max-height: 700px) {
   body {
-    font-size: 12.5px;
+    font-size: 14px;
   }
 }
 

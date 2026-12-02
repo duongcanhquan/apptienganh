@@ -63,17 +63,51 @@ export function stopSpeaking(): void {
   setTtsSpeaking(false);
 }
 
+function voiceRank(voice: SpeechSynthesisVoice): number {
+  const name = voice.name || "";
+  const lang = voice.lang || "";
+  let score = 0;
+  if (/en[-_]US/i.test(lang)) score += 8;
+  else if (/^en/i.test(lang)) score += 3;
+  if (/google/i.test(name) && /en[-_]US/i.test(lang)) score += 6;
+  if (/samantha|aaron|ava|allison|nicky|alex/i.test(name)) score += 4;
+  if (/compact|novelty|whisper|espeak|android/i.test(name)) score -= 6;
+  return score;
+}
+
 function pickEnUsVoice(): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return null;
   }
-  const voices = window.speechSynthesis.getVoices();
-  return (
-    voices.find((v) => /google/i.test(v.name) && /en(-|_)US/i.test(v.lang)) ??
-    voices.find((v) => v.lang === "en-US") ??
-    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ??
-    null
-  );
+  const voices = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang || ""));
+  if (!voices.length) return null;
+  return [...voices].sort((a, b) => voiceRank(b) - voiceRank(a))[0] ?? null;
+}
+
+/**
+ * Browser speech engines warp one long utterance (pitch drifts, speeds up).
+ * Speak short phrases instead, and drop quote marks the voice stumbles on.
+ */
+export function speechChunks(text: string): string[] {
+  const clean = text
+    .replace(/[“”"]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return [];
+  const parts = clean.split(/(?<=[,;:])\s+|(?<=[.!?])\s+/);
+  const chunks: string[] = [];
+  for (const part of parts) {
+    const words = part.split(/\s+/).filter(Boolean);
+    if (!words.length) continue;
+    if (words.length <= 8) {
+      chunks.push(words.join(" "));
+      continue;
+    }
+    for (let i = 0; i < words.length; i += 8) {
+      chunks.push(words.slice(i, i + 8).join(" "));
+    }
+  }
+  return chunks;
 }
 
 async function ensureVoicesLoaded(): Promise<void> {
@@ -97,8 +131,14 @@ async function speakWithSynthesis(
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     throw new Error("speechSynthesis is not available");
   }
-  const clean = String(text || "").trim();
-  if (!clean) return;
+  const chunks = speechChunks(text);
+  if (!chunks.length) return;
+
+  const wordCount = chunks.reduce((n, chunk) => n + chunk.split(/\s+/).length, 0);
+  // A long line at rate < 1 is what makes the sentence sound warped.
+  // Keep a natural rate and, when the learner asked to go slower, pause between phrases.
+  const speakRate = wordCount >= 6 ? 1 : Math.min(1.1, Math.max(0.85, rate));
+  const gapMs = wordCount >= 6 && rate < 0.9 ? 280 : 90;
 
   unlockMediaSync();
   void unlockAllMediaPlayback().catch(() => undefined);
@@ -115,9 +155,7 @@ async function speakWithSynthesis(
     /* ignore */
   }
 
-  if (isLikelyIOS() || isTouchMobile()) {
-    await new Promise((r) => window.setTimeout(r, 30));
-  }
+  await new Promise((r) => window.setTimeout(r, isLikelyIOS() || isTouchMobile() ? 40 : 20));
 
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -125,18 +163,13 @@ async function speakWithSynthesis(
       return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.lang = "en-US";
-    utterance.volume = 1;
-    utterance.rate = Math.min(1.25, Math.max(0.7, rate));
-    utterance.pitch = 1;
-    const voice = pickEnUsVoice();
-    if (voice) utterance.voice = voice;
-
     let settled = false;
+    let index = 0;
+    let gapTimer = 0;
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      if (gapTimer) window.clearTimeout(gapTimer);
       fn();
     };
 
@@ -146,37 +179,57 @@ async function speakWithSynthesis(
       } catch {
         /* ignore */
       }
+      setTtsSpeaking(false);
       finish(() => reject(new DOMException("Aborted", "AbortError")));
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
-    utterance.onend = () => {
-      signal?.removeEventListener("abort", onAbort);
-      setTtsSpeaking(false);
-      finish(() => resolve());
-    };
-    utterance.onerror = () => {
-      signal?.removeEventListener("abort", onAbort);
-      setTtsSpeaking(false);
-      finish(() => resolve());
+    const voice = pickEnUsVoice();
+
+    const speakNext = () => {
+      if (settled) return;
+      if (index >= chunks.length) {
+        signal?.removeEventListener("abort", onAbort);
+        setTtsSpeaking(false);
+        finish(() => resolve());
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[index] ?? "");
+      utterance.lang = "en-US";
+      utterance.volume = 1;
+      utterance.rate = speakRate;
+      utterance.pitch = 1;
+      if (voice) utterance.voice = voice;
+      index += 1;
+
+      let moved = false;
+      const advance = () => {
+        if (moved || settled) return;
+        moved = true;
+        if (index >= chunks.length) {
+          signal?.removeEventListener("abort", onAbort);
+          setTtsSpeaking(false);
+          finish(() => resolve());
+          return;
+        }
+        gapTimer = window.setTimeout(speakNext, gapMs);
+      };
+      utterance.onend = advance;
+      utterance.onerror = advance;
+
+      setTtsSpeaking(true);
+      window.speechSynthesis.speak(utterance);
     };
 
-    setTtsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    speakNext();
 
+    const guardMs = Math.min(28_000, Math.max(2500, wordCount * 520 + chunks.length * gapMs));
     window.setTimeout(() => {
       try {
-        if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        window.speechSynthesis.cancel();
       } catch {
         /* ignore */
       }
-    }, 20);
-
-    const guardMs = Math.min(
-      16_000,
-      Math.max(2000, clean.split(/\s+/).length * 400),
-    );
-    window.setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
       setTtsSpeaking(false);
       finish(() => resolve());

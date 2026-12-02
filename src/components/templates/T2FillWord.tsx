@@ -255,8 +255,8 @@ export function T2FillWord({
         />
       </div>
 
-      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1 overflow-hidden px-2 py-1 md:gap-1.5 md:px-2.5 lg:grid-cols-12">
-        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-1.5 shadow-sm lg:col-span-3">
+      <div className="sq-play-stage sq-desktop-fit">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col gap-1 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
@@ -273,9 +273,9 @@ export function T2FillWord({
           />
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
+        <section className="flex min-h-0 flex-col overflow-hidden">
           <GameCard
-            className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden !p-2 text-center md:!p-3"
+            className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col justify-center overflow-hidden !p-4 text-center md:!p-6"
             glow={wordPassed ? "correct" : "none"}
           >
             {revealedHint ? (
@@ -306,7 +306,7 @@ export function T2FillWord({
               wordLabel="Nghe từ"
               sentenceLabel="Nghe câu"
             />
-            <p className="font-display mt-2 text-lg font-bold leading-snug text-[#0B1220] md:text-2xl">
+            <p className="font-display mt-4 text-2xl font-extrabold leading-snug text-[#0B1220] md:text-4xl">
               {blankParts.map((part, i) => {
                 if (part === "____") {
                   if (wordPassed) {
@@ -358,12 +358,16 @@ export function T2FillWord({
                 <p>
                   Gợi ý: “{answer ? `${answer[0].toUpperCase()}…` : "?"}”
                 </p>
-                {ipa ? <p className="sq-ipa-pill font-ipa text-base">{ipa}</p> : null}
+                {ipa ? (
+                  <p className="font-ipa text-center text-2xl font-semibold text-[#1E4FA3]">
+                    {ipa}
+                  </p>
+                ) : null}
               </div>
             ) : null}
             {step === "sentence" ? (
-              <p className="mt-2 text-sm font-bold text-[#1E4FA3] md:text-base">
-                Đọc cả câu: {fullSentence}
+              <p className="mt-3 text-center text-lg font-bold leading-relaxed text-[#1E4FA3] md:text-2xl">
+                {fullSentence}
               </p>
             ) : null}
             {showTip ? (

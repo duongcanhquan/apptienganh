@@ -82,7 +82,7 @@ export function TopBar({
 
   return (
     <header
-      className={`relative z-20 flex h-11 shrink-0 items-center justify-between gap-1.5 rounded-xl border px-1.5 text-white shadow-lg md:h-12 md:gap-2 md:px-2.5 ${
+      className={`relative z-20 flex h-12 shrink-0 items-center justify-between gap-1.5 rounded-xl border px-1.5 text-white shadow-lg md:h-14 md:gap-2 md:px-2.5 ${
         fever
           ? "border-amber-300/80 bg-gradient-to-r from-amber-500 via-[#1E4FA3] to-[#D32F2F] shadow-amber-500/40"
           : "border-white/30 bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] shadow-blue-900/30"
@@ -99,7 +99,7 @@ export function TopBar({
           <Home className="h-3.5 w-3.5" strokeWidth={2.4} />
         </button>
         <span
-          className={`inline-flex max-w-[40vw] items-center gap-1 truncate rounded-full px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wide ring-1 md:max-w-none md:px-2.5 md:text-[11px] ${badge}`}
+          className={`sq-ui inline-flex max-w-[46vw] items-center gap-1 truncate rounded-full px-2.5 py-1 text-xs font-extrabold ring-1 md:max-w-none md:px-3 md:text-sm ${badge}`}
         >
           <Icon className="h-3 w-3 shrink-0" />
           <span className="truncate">
@@ -144,7 +144,7 @@ export function TopBar({
             key={combo}
             initial={{ scale: 0.7, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className={`flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 font-display text-[11px] font-black ${
+            className={`sq-ui flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm font-extrabold ${
               fever || combo >= 3
                 ? "bg-amber-300 text-amber-950"
                 : "bg-white/20 text-white"
@@ -156,8 +156,8 @@ export function TopBar({
         ) : null}
 
         <div className="rounded-lg bg-white/15 px-2 py-0.5 text-right backdrop-blur">
-          <p className="text-[8px] uppercase tracking-wide text-white/70">Điểm</p>
-          <p className="font-display text-sm font-black leading-none md:text-base">
+          <p className="sq-ui text-[11px] font-bold uppercase tracking-wide text-white/90">Điểm</p>
+          <p className="font-display text-base font-black leading-none md:text-lg">
             {score}
           </p>
         </div>

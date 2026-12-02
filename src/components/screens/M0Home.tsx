@@ -191,7 +191,7 @@ export function M0Home() {
   };
 
   const pillBtn =
-    "inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1E4FA3] shadow-sm transition hover:bg-[#EFF6FF] md:px-3 md:text-xs";
+    "sq-ui inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1.5 text-sm font-extrabold text-[#1E4FA3] shadow-sm transition hover:bg-[#EFF6FF]";
 
   return (
     <ScreenShell>
@@ -238,12 +238,12 @@ export function M0Home() {
 
           <div className="mx-2 mb-2 rounded-xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur md:mx-3 md:mb-3 md:p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold md:text-sm">
+              <div className="sq-ui flex flex-wrap items-center gap-3 text-sm font-extrabold">
                 <span className="inline-flex items-center gap-1.5 text-[#0F172A]">
                   <Mic className="h-4 w-4 text-[#1E4FA3]" aria-hidden />
                   Mic
                   <span
-                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-extrabold ${
                       micReady
                         ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
                         : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
@@ -261,7 +261,7 @@ export function M0Home() {
                   <Video className="h-4 w-4 text-[#1E4FA3]" aria-hidden />
                   Camera
                   <span
-                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`ml-0.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-extrabold ${
                       cameraReady
                         ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
                         : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
@@ -280,18 +280,18 @@ export function M0Home() {
                 type="button"
                 disabled={checking}
                 onClick={() => void checkDevices()}
-                className="btn-3d rounded-xl border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-[#1E4FA3] shadow-sm disabled:opacity-50 md:text-xs"
+                className="btn-3d sq-ui min-h-10 rounded-xl border-slate-300 bg-white px-3 py-1.5 text-sm font-extrabold text-[#1E4FA3] shadow-sm disabled:opacity-50"
               >
                 {checking ? "Đang kiểm tra…" : "Test Mic & Gương soi"}
               </button>
             </div>
             {deviceMsg ? (
-              <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
+              <p className="sq-ui mt-1.5 text-sm font-bold text-emerald-800">
                 {deviceMsg}
               </p>
             ) : null}
             {usedIds.length > 0 ? (
-              <p className="mt-1 text-[10px] text-[#64748B]">
+              <p className="sq-ui mt-1 text-xs font-bold text-[#334155]">
                 Đã hỏi {usedIds.length} câu trong phiên này
               </p>
             ) : null}
@@ -300,9 +300,9 @@ export function M0Home() {
 
         {/* Right — challenge config */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-sky-100 bg-white/95 p-2.5 shadow-xl shadow-blue-900/10 backdrop-blur-md md:p-4 lg:col-span-7">
-          <div className="min-h-0 flex-1 space-y-2 overflow-hidden md:space-y-3">
+          <div className="sq-scroll min-h-0 flex-1 space-y-2 overflow-y-auto md:space-y-3">
             <div>
-              <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+              <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
                 1 · Lĩnh vực chuyên ngành
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -314,7 +314,7 @@ export function M0Home() {
                       key={t.id}
                       type="button"
                       onClick={() => setTopic(t.id as TopicFilter)}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition md:text-xs ${
+                      className={`sq-ui inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-extrabold transition ${
                         active
                           ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
                           : "border border-slate-200 bg-white text-[#475569] hover:border-[#93C5FD] hover:bg-[#E8F1FF]"
@@ -330,7 +330,7 @@ export function M0Home() {
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
               <div>
-                <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
                   2a · Cấp độ
                 </p>
                 <div className="flex flex-wrap gap-1.5">
@@ -341,7 +341,7 @@ export function M0Home() {
                         key={t.id}
                         type="button"
                         onClick={() => setLevel(t.id as LevelFilter)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition md:text-xs ${
+                        className={`sq-ui inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-extrabold transition ${
                           active
                             ? "bg-gradient-to-r from-[#1E4FA3] to-[#2B6CB0] text-white shadow-md shadow-blue-600/25"
                             : "border border-slate-200 bg-white text-[#475569] hover:bg-[#E8F1FF]"
@@ -358,7 +358,7 @@ export function M0Home() {
               </div>
 
               <div>
-                <p className="mb-1 font-display text-[10px] font-bold uppercase tracking-[0.14em] text-[#64748B]">
+                <p className="sq-ui mb-1.5 text-sm font-extrabold text-[#1E3A8A]">
                   2b · Chế độ câu
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -380,10 +380,10 @@ export function M0Home() {
                             <Check className="h-2.5 w-2.5" strokeWidth={3} />
                           </span>
                         ) : null}
-                        <span className="font-display text-[11px] font-bold text-[#0B1220] md:text-xs">
+                        <span className="sq-ui text-sm font-extrabold text-[#0B1220]">
                           {m.label}
                         </span>
-                        <span className="mt-0.5 block text-[10px] leading-snug text-[#64748B]">
+                        <span className="sq-ui mt-0.5 block text-xs font-semibold leading-snug text-[#334155]">
                           {m.hint}
                         </span>
                       </button>
@@ -396,7 +396,7 @@ export function M0Home() {
 
           <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-2 sm:flex-row sm:items-end sm:gap-3">
             <div className="min-w-0 sm:w-[36%]">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <p className="sq-ui mb-1 text-sm font-extrabold text-[#1E3A8A]">
                 Mã đề lớp
               </p>
               <div className="flex items-center gap-1.5">
@@ -406,7 +406,7 @@ export function M0Home() {
                   placeholder="4821"
                   value={classroomSeed}
                   onChange={(e) => setClassroomSeed(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-center text-sm font-bold tracking-[0.2em] text-[#0B1220] outline-none ring-[#1E4FA3] focus:bg-white focus:ring-2"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-center text-base font-bold tracking-[0.18em] text-[#0B1220] outline-none ring-[#1E4FA3] focus:bg-white focus:ring-2"
                   aria-label="Mã đề lớp học"
                 />
                 <button
@@ -436,7 +436,7 @@ export function M0Home() {
                 }
                 startGame();
               }}
-              className="btn-shimmer min-h-11 flex-1 border-b-4 border-[#123A7A] bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] text-sm font-black tracking-wide shadow-xl shadow-blue-900/25 hover:scale-[1.01] md:text-base"
+              className="btn-shimmer min-h-[3.25rem] flex-1 border-b-4 border-[#123A7A] bg-gradient-to-r from-[#123A7A] via-[#1E4FA3] to-[#2B6CB0] text-base font-extrabold shadow-xl shadow-blue-900/25 hover:scale-[1.01] md:text-lg"
             >
               BẮT ĐẦU BÀI TEST
               <ArrowRight className="h-5 w-5" aria-hidden />

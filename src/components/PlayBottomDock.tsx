@@ -37,11 +37,11 @@ export function PlayBottomDock({
   return (
     <div className="relative z-20 shrink-0 border-t border-sky-100/80 bg-gradient-to-t from-white via-white/95 to-white/80 px-3 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md">
       {status ? (
-        <div className="mb-1 text-center text-[10px] font-medium text-[#64748B]">
+        <div className="sq-ui mb-1.5 text-center text-sm font-bold text-[#334155]">
           {status}
         </div>
       ) : null}
-      <div className="mx-auto flex max-w-md items-end justify-center gap-5 sm:gap-8">
+      <div className="mx-auto flex max-w-lg items-end justify-center gap-4 sm:gap-8">
         <MicButton
           listening={listening}
           disabled={micDisabled}
@@ -49,20 +49,22 @@ export function PlayBottomDock({
           label={micLabel}
         />
 
-        <div className="mb-1 flex flex-col items-center gap-1">
-          {manualEmphasize ? (
-            <p className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-[#F59E0B]">
-              Mic lỗi — tự chấm
-            </p>
-          ) : (
-            <p className="text-[10px] font-semibold text-[#94A3B8]">Đạt / Chưa</p>
-          )}
+        <div className="mb-1 flex flex-col items-center gap-1.5">
+          <p
+            className={`sq-ui rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+              manualEmphasize
+                ? "bg-amber-100 text-amber-900 ring-1 ring-[#F59E0B]"
+                : "text-[#334155]"
+            }`}
+          >
+            {manualEmphasize ? "Mic lỗi — chấm tay" : "Chấm tay"}
+          </p>
           <div className="flex gap-2">
             <button
               type="button"
               disabled={manualDisabled}
               onClick={onManualPass}
-              className={`btn-3d min-h-11 min-w-[3.25rem] rounded-xl border-emerald-800 bg-gradient-to-b from-emerald-400 to-emerald-600 px-3.5 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-45 ${
+              className={`btn-3d sq-ui min-h-12 min-w-[4.5rem] rounded-xl border-emerald-800 bg-gradient-to-b from-emerald-400 to-emerald-600 px-4 py-2 text-base font-extrabold text-white shadow-md disabled:opacity-45 ${
                 manualEmphasize ? "ring-2 ring-[#FBBF24]" : ""
               }`}
             >
@@ -72,11 +74,11 @@ export function PlayBottomDock({
               type="button"
               disabled={manualDisabled}
               onClick={onManualFail}
-              className={`btn-3d min-h-11 min-w-[3.25rem] rounded-xl border-red-900 bg-gradient-to-b from-[#E11D48] to-[#D32F2F] px-3.5 py-2 text-sm font-bold text-white shadow-sm disabled:opacity-45 ${
+              className={`btn-3d sq-ui min-h-12 min-w-[6.25rem] rounded-xl border-red-900 bg-gradient-to-b from-[#E11D48] to-[#D32F2F] px-4 py-2 text-base font-extrabold text-white shadow-md disabled:opacity-45 ${
                 manualEmphasize ? "ring-2 ring-[#FBBF24]" : ""
               }`}
             >
-              Chưa
+              Chưa đạt
             </button>
           </div>
         </div>

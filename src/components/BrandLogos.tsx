@@ -77,19 +77,19 @@ export function EQuestLogo({
 /** Header M0: trường + Speak Quest — gọn cho laptop ngắn */
 export function HomeBrandHeader({ actions }: { actions?: ReactNode }) {
   return (
-    <header className="flex h-11 shrink-0 items-center justify-between gap-2 md:h-12">
+    <header className="flex h-12 shrink-0 items-center justify-between gap-2 md:h-14">
       <div className="flex min-w-0 items-center gap-2 md:gap-2.5">
         <VietMyLogo size="xs" priority className="shrink-0 !h-9 md:!h-10" />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <h1 className="font-display truncate text-lg font-extrabold leading-none tracking-tight text-[#0B1220] md:text-xl">
+            <h1 className="font-display truncate text-xl font-extrabold leading-none tracking-tight text-[#0B1220] md:text-2xl">
               Speak <span className="text-[#1E4FA3]">Quest</span>
             </h1>
-            <span className="inline-flex items-center rounded-full bg-[#E8F1FF] px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#1E4FA3] ring-1 ring-[#BFDBFE]">
+            <span className="sq-ui inline-flex items-center rounded-full bg-[#E8F1FF] px-2.5 py-0.5 text-xs font-extrabold text-[#1E4FA3] ring-1 ring-[#BFDBFE]">
               V4.0 · EQuest
             </span>
           </div>
-          <p className="mt-0.5 hidden text-[10px] font-medium text-[#52627A] sm:block">
+          <p className="sq-ui mt-0.5 hidden text-xs font-bold text-[#334155] sm:block">
             Cao đẳng Việt Mỹ · Hà Nội
           </p>
         </div>
@@ -111,13 +111,13 @@ export function EQuestAffiliationBar({ className = "" }: { className?: string })
     >
       <EQuestLogo size="xs" className="!h-9" />
       <div className="min-w-0 text-center sm:text-left">
-        <p className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-[#475569]">
+        <p className="sq-ui text-xs font-extrabold text-[#334155]">
           Thành viên
         </p>
-        <p className="text-xs font-semibold text-[#0F172A]">
+        <p className="sq-ui text-sm font-extrabold text-[#0F172A]">
           Tập đoàn Giáo dục EQuest
         </p>
-        <p className="text-[10px] text-[#64748B]">The Quest for Excellence</p>
+        <p className="text-xs font-semibold text-[#334155]">The Quest for Excellence</p>
       </div>
     </div>
   );

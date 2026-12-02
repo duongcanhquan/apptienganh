@@ -32,12 +32,12 @@ export function Button({
 }: Props) {
   const sizeClass =
     size === "lg"
-      ? "min-h-11 px-5 text-sm rounded-xl md:min-h-12 md:px-7 md:text-base"
-      : "min-h-9 px-3.5 text-xs rounded-lg md:min-h-10 md:px-4 md:text-sm";
+      ? "min-h-12 px-5 text-base rounded-xl md:min-h-[3.25rem] md:px-7 md:text-lg"
+      : "min-h-11 px-4 text-sm rounded-xl md:min-h-12 md:px-5 md:text-base";
 
   return (
     <button
-      className={`btn-3d font-display inline-flex items-center justify-center gap-2 font-bold tracking-wide disabled:pointer-events-none disabled:opacity-50 ${sizeClass} ${variants[variant]} ${className}`}
+      className={`btn-3d sq-ui inline-flex items-center justify-center gap-2 font-extrabold disabled:pointer-events-none disabled:opacity-50 ${sizeClass} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}

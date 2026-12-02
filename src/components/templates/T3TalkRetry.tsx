@@ -575,8 +575,8 @@ export function T3TalkRetry({
         />
       </div>
 
-      <div className="sq-desktop-fit grid min-h-0 flex-1 grid-cols-1 gap-1 overflow-hidden px-2 py-1 md:gap-1.5 md:px-2.5 lg:grid-cols-12">
-        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col gap-1 overflow-hidden rounded-xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-1.5 shadow-sm lg:col-span-3">
+      <div className="sq-play-stage sq-desktop-fit">
+        <aside className="sq-mobile-aside sq-desktop-aside flex min-h-0 flex-col gap-1 overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/40 p-2 shadow-sm">
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
@@ -593,7 +593,7 @@ export function T3TalkRetry({
           />
         </aside>
 
-        <section className="flex min-h-0 flex-col overflow-hidden lg:col-span-9">
+        <section className="flex min-h-0 flex-col overflow-hidden">
           <GameCard
             className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-left md:!p-2.5"
             glow="studio"

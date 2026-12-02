@@ -24,13 +24,13 @@ export function ManualGradeBar({
       }`}
     >
       <p
-        className={`rounded-full px-3 py-1 text-xs font-bold shadow ${
+        className={`sq-ui rounded-full px-3 py-1 text-sm font-extrabold shadow ${
           emphasize
             ? "bg-accent text-white ring-2 ring-amber-300"
-            : "bg-white/90 font-semibold text-ink/60"
+            : "bg-white/95 text-[#334155]"
         }`}
       >
-        {emphasize ? "⚠ Tự chấm dự phòng (mic lỗi ×2)" : "Tự chấm (mic lỗi)"}
+        {emphasize ? "Mic lỗi — chấm tay" : "Chấm tay"}
       </p>
       <div className="flex gap-2">
         <Button

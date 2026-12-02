@@ -19,7 +19,7 @@ const beVietnam = Be_Vietnam_Pro({
 /** IPA / phonetic */
 const notoSans = Noto_Sans({
   variable: "--font-ipa",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
 });
 
