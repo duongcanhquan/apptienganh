@@ -567,7 +567,7 @@ export function M0Home() {
         <ul className="list-disc space-y-2 pl-5 text-left text-sm text-[#475569]">
           <li>Không đăng nhập — tiến trình lưu sessionStorage (mất khi đóng tab).</li>
           <li>Mã đề lớp 4 số: cùng mã → cùng 16 câu trên mọi máy trong lớp.</li>
-          <li>Nói vào mic là Lyon chấm % ngay. Từ 60% thì qua câu, dưới 60% được nói lại một lần.</li>
+          <li>Nói vào mic là Lyon chấm % ngay. Từ 60% thì qua câu. Chưa đủ thì được nói lại, tối đa 3 lần.</li>
           <li>Điểm câu = % khớp × điểm tối đa. Lần nói lại chỉ còn một nửa số điểm đó.</li>
           <li>Giảng viên tra cứu mã SQ-VMH-XXXX ở nút “Tra cứu Mã Phiếu”.</li>
         </ul>

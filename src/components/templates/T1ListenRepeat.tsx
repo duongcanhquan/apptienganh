@@ -33,8 +33,8 @@ import type { BankQuestion } from "@/types/game";
 
 type Props = {
   question: BankQuestion;
-  attempt: 1 | 2;
-  onAttemptChange: (attempt: 1 | 2) => void;
+  attempt: 1 | 2 | 3;
+  onAttemptChange: (attempt: 1 | 2 | 3) => void;
   onComplete: (result: ScoreOutcome) => void;
   onListeningChange: (listening: boolean) => void;
   lyon?: {
@@ -112,7 +112,7 @@ export function T1ListenRepeat({
       if (nextAction === "retry") {
         playRetry();
         setStatus(withWrong.feedback);
-        onAttemptChange(2);
+        onAttemptChange(attempt < 3 ? ((attempt + 1) as 1 | 2 | 3) : 3);
         const rate = slowRef.current || isRound2 ? 0.65 : 0.85;
         await playText(speakTarget, { rate }).catch(() => undefined);
         finishingRef.current = false;
@@ -124,7 +124,7 @@ export function T1ListenRepeat({
       finishingRef.current = false;
       setBusy(false);
     },
-    [isRound2, onAttemptChange, onComplete, speakTarget],
+    [attempt, isRound2, onAttemptChange, onComplete, speakTarget],
   );
 
   /** V4 Optimistic Hybrid: local score @ 0ms, Gemini enriches in background. */
@@ -199,14 +199,14 @@ export function T1ListenRepeat({
       });
       if (audio?.listened) {
         pushIntonation(audio.intonationScore);
-        if (audio.criticalError && attempt === 1) {
+        if (audio.criticalError && attempt < 3) {
           pendingOutcomeRef.current = { outcome: withDuration, next: "retry" };
           setHoldIt({
             errors: audio.pronunciationErrors,
             feedbackVi: audio.feedbackVi,
             highlight: audio.improvedSentence || word,
           });
-          onAttemptChange(2);
+          onAttemptChange((attempt + 1) as 1 | 2 | 3);
           finishingRef.current = false;
           setBusy(false);
           return;
@@ -262,14 +262,14 @@ export function T1ListenRepeat({
         };
         void runAudioGate(
           longOutcome,
-          longOutcome.passed || attempt === 2 ? "complete" : "retry",
+          longOutcome.passed || attempt >= 3 ? "complete" : "retry",
         );
         return;
       }
 
       void runAudioGate(
         outcome,
-        outcome.passed || attempt === 2 ? "complete" : "retry",
+        outcome.passed || attempt >= 3 ? "complete" : "retry",
       );
     },
   });
@@ -608,7 +608,7 @@ export function T1ListenRepeat({
             status
           ) : (
             <>
-              Lượt {attempt}/2 · {longMode ? "Câu" : "Từ"}
+              Lượt {attempt}/3 · {longMode ? "Câu" : "Từ"}
             </>
           )
         }

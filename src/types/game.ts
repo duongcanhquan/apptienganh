@@ -110,7 +110,7 @@ export interface QuestionResult {
   score: number;
   maxScore: number;
   stars: 0 | 1 | 2 | 3;
-  attempt: 1 | 2;
+  attempt: 1 | 2 | 3;
   heardText: string;
   feedback: string;
   wrongWords?: string[];
@@ -184,7 +184,7 @@ export interface GameState {
   roundScore: number;
   roundResults: RoundResult[];
   lastQuestionResult: QuestionResult | null;
-  attempt: 1 | 2;
+  attempt: 1 | 2 | 3;
   showGuide: boolean;
   showHomeConfirm: boolean;
   micReady: boolean;

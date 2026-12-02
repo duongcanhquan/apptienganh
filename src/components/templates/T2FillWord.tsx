@@ -34,8 +34,8 @@ type Step = "word" | "sentence";
 
 type Props = {
   question: BankQuestion;
-  attempt: 1 | 2;
-  onAttemptChange: (attempt: 1 | 2) => void;
+  attempt: 1 | 2 | 3;
+  onAttemptChange: (attempt: 1 | 2 | 3) => void;
   onComplete: (result: ScoreOutcome) => void;
   onListeningChange: (listening: boolean) => void;
   lyon?: {
@@ -136,11 +136,11 @@ export function T2FillWord({
           );
           return;
         }
-        if (!outcome.passed && attempt === 1) {
+        if (!outcome.passed && attempt < 3) {
           playRetry();
           setExtraHint(true);
           setStatus(outcome.feedback);
-          onAttemptChange(2);
+          onAttemptChange((attempt + 1) as 1 | 2 | 3);
           void playText(answer, { rate: 0.85 }).catch(() => undefined);
           return;
         }
@@ -164,11 +164,11 @@ export function T2FillWord({
         transcript: result.transcript,
         attempt,
       });
-      if (!combined.passed && attempt === 1) {
+      if (!combined.passed && attempt < 3) {
         playRetry();
         setExtraHint(true);
         setStatus(combined.feedback);
-        onAttemptChange(2);
+        onAttemptChange((attempt + 1) as 1 | 2 | 3);
         void playText(fullSentence || answer, { rate: 0.9 }).catch(
           () => undefined,
         );
@@ -202,7 +202,7 @@ export function T2FillWord({
     speech.start();
   };
 
-  const showHint = extraHint || attempt === 2;
+  const showHint = extraHint || attempt > 1;
   const blankParts = (question.blankSentence ?? "").split(/(____)/);
   const keywords = question.keywords?.length
     ? question.keywords
@@ -403,7 +403,7 @@ export function T2FillWord({
             status
           ) : (
             <>
-              Lượt {attempt}/2 · {step === "word" ? "Từ" : "Câu"}
+              Lượt {attempt}/3 · {step === "word" ? "Từ" : "Câu"}
             </>
           )
         }

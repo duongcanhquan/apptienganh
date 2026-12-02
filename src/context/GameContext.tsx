@@ -154,7 +154,7 @@ type GameContextValue = GameState & {
   clearPendingBadge: () => void;
   enrichLastResult: (patch: Partial<QuestionResult>) => void;
   setDeviceReady: (mic: boolean, camera: boolean) => void;
-  setAttempt: (attempt: 1 | 2) => void;
+  setAttempt: (attempt: 1 | 2 | 3) => void;
   setLyon: (mood: GameState["lyonMood"], speech?: string) => void;
   openGuide: () => void;
   closeGuide: () => void;
@@ -278,7 +278,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, micReady: mic, cameraReady: camera }));
   }, []);
 
-  const setAttempt = useCallback((attempt: 1 | 2) => {
+  const setAttempt = useCallback((attempt: 1 | 2 | 3) => {
     setState((prev) => ({ ...prev, attempt }));
   }, []);
 
@@ -519,7 +519,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           score: finalScore,
           maxScore: scoreMax,
           comboAfter: nextCombo,
-          prevAttemptFailed: result.attempt === 2,
+          prevAttemptFailed: result.attempt > 1,
         });
         const newBadges = badgeIds.filter((id) => !prev.earnedBadges.includes(id));
         const pendingBadge: MicroBadgeId | null = newBadges[0] ?? null;

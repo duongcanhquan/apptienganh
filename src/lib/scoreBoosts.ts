@@ -3,7 +3,7 @@ import { starsFromRatio } from "@/lib/scoring";
 export type BoostInput = {
   baseScore: number;
   maxScore: number;
-  attempt: 1 | 2;
+  attempt: 1 | 2 | 3;
   /** Consecutive correct count AFTER this answer (0 if failed). */
   comboStreak: number;
   wasInReview: boolean;

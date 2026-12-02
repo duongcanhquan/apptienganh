@@ -7,8 +7,10 @@ import {
 import { matchesTargetWord, sentenceMatchScore, speechTokens, stringSimilarity } from "@/lib/speechMatcher";
 import { starsFromRatio } from "@/lib/scoring";
 
-/** Ngưỡng để qua câu. Dưới mức này được nói lại một lần. */
+/** Ngưỡng để qua câu. Dưới mức này được nói lại. */
 export const AUTO_PASS_PERCENT = 60;
+/** Tổng số lần được nói một câu, kể cả lần đầu. */
+export const MAX_SPEAK_ATTEMPTS = 3;
 
 export const ROUND1_CONFIDENCE = 0.6;
 export const ROUND2_CONFIDENCE = 0.7;
@@ -26,7 +28,7 @@ export function confidenceAllows(confidence: number, threshold: number): boolean
   return confidence >= threshold;
 }
 
-export type AttemptNumber = 1 | 2;
+export type AttemptNumber = 1 | 2 | 3;
 
 export type ScoreOutcome = {
   passed: boolean;
@@ -89,8 +91,11 @@ export function lyonScoreLine(
   if (passed) {
     return `Lyon chấm ${percent}% — ngon lành, qua câu tiếp thôi!`;
   }
-  if (attempt === 1) {
-    return `Mới ${percent}% thôi. Nghe Lyon một nhịp rồi nói lại nhé!`;
+  if (attempt < MAX_SPEAK_ATTEMPTS) {
+    const left = MAX_SPEAK_ATTEMPTS - attempt;
+    return left === 1
+      ? `Mới ${percent}% thôi. Còn một lượt cuối, nghe Lyon rồi nói lại nhé!`
+      : `Mới ${percent}% thôi. Còn ${left} lượt, nghe Lyon rồi nói lại nhé!`;
   }
   return `${percent}% — Lyon ghi sổ câu này, mình sang câu khác.`;
 }

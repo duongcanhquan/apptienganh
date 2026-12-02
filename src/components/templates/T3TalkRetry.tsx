@@ -86,7 +86,7 @@ export function T3TalkRetry({
   const [step, setStep] = useState<Step>(1);
   const [busy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [step3Attempt, setStep3Attempt] = useState<1 | 2>(1);
+  const [step3Attempt, setStep3Attempt] = useState<1 | 2 | 3>(1);
   const [bestStep3, setBestStep3] = useState(0);
   const [evaluation] = useState<EvaluatePayload | null>(null);
   const [userTranscript] = useState("");
@@ -265,7 +265,7 @@ export function T3TalkRetry({
       setBestStep3(nextBest);
 
       const good = ratio >= 0.8;
-      if (good || step3Attempt === 2) {
+      if (good || step3Attempt >= 3) {
         completeRound4(
           nextBest,
           transcript,
@@ -277,8 +277,10 @@ export function T3TalkRetry({
       }
 
       playRetry();
-      setStep3Attempt(2);
-      setStatus(`Khớp ${(ratio * 100).toFixed(0)}% — đọc lại lần 2.`);
+      setStep3Attempt((step3Attempt + 1) as 1 | 2 | 3);
+      setStatus(
+        `Khớp ${(ratio * 100).toFixed(0)}% — đọc lại lần ${step3Attempt + 1}.`,
+      );
       onLyonMessage?.(
         "encourage",
         "Suýt rồi! Nghe Lyon đọc một lần, rồi nói lại cả câu nhé.",
@@ -307,9 +309,9 @@ export function T3TalkRetry({
           transcript: result.transcript,
           attempt: step3Attempt,
         });
-        if (!outcome.passed && step3Attempt === 1) {
+        if (!outcome.passed && step3Attempt < 3) {
           playRetry();
-          setStep3Attempt(2);
+          setStep3Attempt((step3Attempt + 1) as 1 | 2 | 3);
           setStatus(outcome.feedback);
           onLyonMessage?.("encourage", outcome.feedback);
           void playText(expected, { rate: 0.85 }).catch(() => undefined);
@@ -481,7 +483,7 @@ export function T3TalkRetry({
                       disabled={busy}
                       onClick={() => {
                         void playText(sampleTarget, {
-                          rate: step === 3 && step3Attempt === 2 ? 0.7 : 0.9,
+                          rate: step === 3 && step3Attempt > 1 ? 0.7 : 0.9,
                         }).catch(() =>
                           setStatus("Không phát được — thử lại."),
                         );
@@ -606,7 +608,7 @@ export function T3TalkRetry({
                   <div className="rounded-xl bg-brand-soft p-2.5">
                     <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
                       <Repeat className="h-4 w-4" aria-hidden />
-                      Bước 3 — Đọc lại · Lần {step3Attempt}/2
+                      Bước 3 — Đọc lại · Lần {step3Attempt}/3
                     </p>
                     <p className="font-display mt-1 text-base font-black text-ink md:text-lg">
                       {evaluation.correctedSentence}
@@ -671,7 +673,7 @@ export function T3TalkRetry({
           ) : (
             <>
               Bước {step}/3
-              {step === 3 ? ` · Lần ${step3Attempt}/2` : ""}
+              {step === 3 ? ` · Lần ${step3Attempt}/3` : ""}
             </>
           )
         }

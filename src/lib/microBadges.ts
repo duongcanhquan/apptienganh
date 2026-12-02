@@ -15,7 +15,7 @@ export const MICRO_BADGE_META: Record<MicroBadgeId, Omit<MicroBadge, "id">> = {
   },
   comeback: {
     titleVi: "Lội ngược dòng",
-    detailVi: "Sai lần 1 nhưng đúng lần 2 ≥ 90%",
+    detailVi: "Nói lại và đạt từ 90% trở lên",
     emoji: "🌊",
   },
   unbeaten: {
@@ -31,7 +31,7 @@ export function buildMicroBadge(id: MicroBadgeId): MicroBadge {
 
 export function detectMicroBadges(params: {
   answerDurationMs?: number | null;
-  attempt: 1 | 2;
+  attempt: 1 | 2 | 3;
   score: number;
   maxScore: number;
   comboAfter: number;
@@ -47,7 +47,7 @@ export function detectMicroBadges(params: {
     out.push("lightning");
   }
   if (
-    params.attempt === 2 &&
+    params.attempt > 1 &&
     params.prevAttemptFailed &&
     params.maxScore > 0 &&
     params.score / params.maxScore >= 0.9
