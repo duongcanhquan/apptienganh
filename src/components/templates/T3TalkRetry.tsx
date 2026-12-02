@@ -12,14 +12,11 @@ import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 import { includesWord, sentenceMatchRatio } from "@/lib/pronunciation";
 import {
   finalizeRound4,
-  manualFail,
-  manualPass,
   scoreRound4Step3,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playRetry } from "@/lib/sfx";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion, LyonMood } from "@/types/game";
 import { QUESTION_TYPE_LABELS } from "@/types/game";
@@ -557,8 +554,8 @@ export function T3TalkRetry({
             </div>
 
             <div
-              className={`mt-1.5 grid min-h-0 flex-1 gap-1.5 overflow-hidden md:grid-cols-5 md:gap-2 ${
-                listening ? "sq-listen-scroll" : ""
+              className={`sq-prompt-scroll mt-1.5 grid min-h-0 flex-1 gap-1.5 md:grid-cols-5 md:gap-2 md:overflow-hidden ${
+                listening ? "justify-items-stretch" : ""
               }`}
             >
               <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto md:col-span-3">
@@ -794,36 +791,6 @@ export function T3TalkRetry({
         }
       />
 
-      <ManualGradeBar
-        emphasize={speech.forceManual}
-        disabled={busy || finishingRef.current}
-        onPass={() => {
-          if (finishingRef.current) return;
-          if (step === 3 && evaluation) {
-            completeRound4(12, speech.heardText || userTranscript, "Bạn tự chấm Đạt.");
-            return;
-          }
-          onComplete({
-            ...manualPass({
-              question,
-              attempt: step1Attempt,
-              heardText: speech.heardText || userTranscript,
-            }),
-            attemptUsed: step1Attempt,
-          });
-        }}
-        onFail={() => {
-          if (finishingRef.current) return;
-          onComplete({
-            ...manualFail({
-              question,
-              attempt: step1Attempt,
-              heardText: speech.heardText || userTranscript,
-            }),
-            attemptUsed: step1Attempt,
-          });
-        }}
-      />
     </div>
   );
 }

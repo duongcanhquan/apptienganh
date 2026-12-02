@@ -389,10 +389,20 @@ html.sq-perf-low .ambient-blob {
     display: none !important;
   }
 
-  /* While mic is on: shrink chrome, keep prompt scrollable & visible */
+  /* Phone play card: always allow scrolling so sample sentence stays reachable */
+  .sq-prompt-scroll {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    justify-content: flex-start !important;
+    padding-bottom: 0.75rem;
+  }
+
+  /* While mic is on: shrink chrome, keep prompt sticky & visible */
   .sq-listen-mode .sq-mobile-aside {
-    max-height: 3.75rem !important;
-    padding: 0.25rem 0.5rem !important;
+    max-height: 3.25rem !important;
+    padding: 0.2rem 0.5rem !important;
   }
   .sq-listen-mode .sq-listen-hide {
     display: none !important;
@@ -403,7 +413,7 @@ html.sq-perf-low .ambient-blob {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     justify-content: flex-start !important;
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.75rem;
   }
   .sq-listen-prompt {
     position: sticky;
@@ -415,8 +425,8 @@ html.sq-perf-low .ambient-blob {
   .sq-listen-prompt-fade {
     background: linear-gradient(
       180deg,
-      rgba(255, 255, 255, 0.98) 70%,
-      rgba(255, 255, 255, 0.85)
+      rgba(255, 255, 255, 0.98) 75%,
+      rgba(255, 255, 255, 0.92)
     );
   }
 }

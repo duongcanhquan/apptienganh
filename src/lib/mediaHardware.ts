@@ -136,7 +136,7 @@ export function assessHardwareGate(): HardwareGate {
       speechOk: false,
       mediaOk,
       messageVi:
-        "Trình duyệt hỗ trợ Micro nhưng nhận dạng giọng nói hạn chế. Vào trận vẫn chơi được — dùng nút Tự chấm dự phòng nếu mic không nghe.",
+        "Trình duyệt hỗ trợ Micro nhưng nhận dạng giọng nói hạn chế. Vào trận vẫn chơi được — nói gần mic, chậm và rõ.",
     };
   }
   return {
@@ -164,8 +164,8 @@ export function speechErrorVi(code: string): string {
       return "";
     default:
       return code
-        ? `Micro gặp sự cố (${code}). Bạn có thể dùng nút Tự chấm dự phòng.`
-        : "Micro gặp sự cố. Bạn có thể dùng nút Tự chấm dự phòng.";
+        ? `Micro gặp sự cố (${code}). Thử tải lại trang hoặc cấp quyền mic.`
+        : "Micro gặp sự cố. Thử tải lại trang hoặc cấp quyền mic.";
   }
 }
 

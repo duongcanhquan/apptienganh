@@ -206,7 +206,7 @@ export function M4Question() {
         <ul className="list-disc space-y-1.5 pl-5 text-left text-sm text-[#475569]">
           <li>Nghe mẫu → bấm mic đỏ → nói rõ ràng.</li>
           <li>Slow-Mo / Bí kíp / Đổi câu: mỗi loại 1 lần/phiên.</li>
-          <li>Mic lỗi ×2: dùng nút Tự chấm dự phòng bên phải.</li>
+          <li>Lyon chấm máy theo độ khớp — đọc sai sẽ được động viên, đọc chuẩn mới qua câu.</li>
           <li>3 trái tim = Khiên Tự Tin; Combo ≥3 bật Fever Mode.</li>
         </ul>
       </Modal>

@@ -248,7 +248,7 @@ export function M0Home() {
       const gate = assessHardwareGate();
       const speechNote = gate.speechOk
         ? ""
-        : " · Nhận dạng giọng nói hạn chế — dùng Tự chấm nếu cần.";
+        : " · Nhận dạng giọng nói hạn chế — hãy nói gần mic, chậm và rõ.";
       setDeviceMsg(
         (mic && cam
           ? "Mic & Camera sẵn sàng!"

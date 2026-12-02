@@ -22,8 +22,6 @@ import {
 } from "@/lib/pronunciation";
 import {
   AUTO_PASS_PERCENT,
-  manualFail,
-  manualPass,
   scoreFromPercent,
   scoreSpokenAttempt,
   type ScoreOutcome,
@@ -32,7 +30,6 @@ import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playRetry } from "@/lib/sfx";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
 
 type Step = "word" | "sentence";
 
@@ -284,8 +281,8 @@ export function T2FillWord({
             glow={wordPassed ? "correct" : "none"}
           >
             <div
-              className={`flex min-h-0 flex-1 flex-col overflow-hidden md:justify-center md:overflow-hidden ${
-                listening ? "sq-listen-scroll" : "justify-center"
+              className={`sq-prompt-scroll flex min-h-0 flex-1 flex-col md:justify-center md:overflow-hidden ${
+                listening ? "justify-start" : "justify-center"
               }`}
             >
               {revealedHint && !listening ? (
@@ -475,30 +472,6 @@ export function T2FillWord({
         }
       />
 
-      <ManualGradeBar
-        emphasize={speech.forceManual}
-        disabled={busy}
-        onPass={() =>
-          finishQuestion(
-            manualPass({
-              question,
-              attempt,
-              heardText: speech.heardText,
-            }),
-            speech.heardText,
-          )
-        }
-        onFail={() =>
-          finishQuestion(
-            manualFail({
-              question,
-              attempt,
-              heardText: speech.heardText,
-            }),
-            speech.heardText,
-          )
-        }
-      />
     </div>
   );
 }

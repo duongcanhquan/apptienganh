@@ -20,15 +20,12 @@ import { MicRecorder } from "@/lib/micRecorder";
 import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
 import {
-  manualFail,
-  manualPass,
   scoreRound1or2,
   scoreShadowing,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { extractWrongWords } from "@/lib/sessionEngine";
 import { playEncourage, playNearMiss, playRetry } from "@/lib/sfx";
-import { ManualGradeBar } from "@/components/ManualGradeBar";
 import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
 import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
 import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
@@ -474,30 +471,72 @@ export function T1ListenRepeat({
         <section className="flex min-h-0 flex-col overflow-hidden">
           <GameCard className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden !p-3 text-center md:!p-6">
             <div
-              className={`flex min-h-0 flex-1 flex-col items-center overflow-hidden md:justify-center md:overflow-hidden ${
-                listening ? "sq-listen-scroll" : "justify-center"
+              className={`sq-prompt-scroll flex min-h-0 flex-1 flex-col items-center md:justify-center md:overflow-hidden ${
+                listening ? "justify-start" : "justify-center"
               }`}
             >
+              {/* Always-visible speak target — word and/or sample sentence */}
               <div
-                className={`w-full ${listening ? "sq-listen-prompt sq-listen-prompt-fade" : ""}`}
+                className={`w-full shrink-0 ${
+                  listening ? "sq-listen-prompt sq-listen-prompt-fade" : ""
+                }`}
               >
-                <p className="font-display text-[clamp(2.25rem,7vw,4.75rem)] font-extrabold leading-none tracking-tight text-[#0B1220]">
-                  {word}
-                </p>
-                {question.ipa ? (
-                  <p className="font-ipa mt-1.5 text-center text-[clamp(1.15rem,2.4vw,2rem)] font-semibold leading-tight text-[#1E4FA3] md:mt-2">
-                    {question.ipa}
-                  </p>
-                ) : null}
-                {question.meaning && !listening ? (
-                  <p className="sq-ui mt-2 text-center text-lg font-bold text-[#334155] md:text-xl">
-                    {question.meaning}
-                  </p>
-                ) : null}
+                {longMode && question.longSentence ? (
+                  <>
+                    <p className="sq-ui mb-1 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1E4FA3]">
+                      <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                      Đọc câu mẫu
+                    </p>
+                    <LivePromptHighlight
+                      text={question.longSentence}
+                      heard={speech.heardText}
+                      className="text-center text-base font-bold leading-snug text-[#0B1220] md:text-xl"
+                    />
+                    <p className="mt-1 text-center text-sm font-semibold text-[#64748B]">
+                      ({word}
+                      {question.ipa ? ` · ${question.ipa}` : ""})
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-display text-[clamp(1.85rem,6.5vw,4.75rem)] font-extrabold leading-none tracking-tight text-[#0B1220]">
+                      {word}
+                    </p>
+                    {question.ipa ? (
+                      <p className="font-ipa mt-1.5 text-center text-[clamp(1.05rem,2.2vw,2rem)] font-semibold leading-tight text-[#1E4FA3]">
+                        {question.ipa}
+                      </p>
+                    ) : null}
+                    {question.meaning && !listening ? (
+                      <p className="sq-ui mt-2 text-center text-base font-bold text-[#334155] md:text-xl">
+                        {question.meaning}
+                      </p>
+                    ) : null}
+                    {question.longSentence ? (
+                      <div className="mt-2 rounded-xl bg-[#E8F1FF] px-3 py-2 text-center">
+                        <p className="sq-ui mb-1 inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1E4FA3]">
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden />
+                          Câu mẫu
+                        </p>
+                        <LivePromptHighlight
+                          text={question.longSentence}
+                          heard={speech.heardText}
+                          className="text-center text-sm font-semibold leading-snug text-[#0B1220] md:text-lg"
+                        />
+                      </div>
+                    ) : (
+                      <LivePromptHighlight
+                        text={word}
+                        heard={speech.heardText}
+                        className="mt-2 font-display text-lg font-black md:text-2xl"
+                      />
+                    )}
+                  </>
+                )}
               </div>
 
               <SampleListenBar
-                className={`mt-2 ${listening ? "sq-listen-hide" : ""}`}
+                className={`mt-2 shrink-0 ${listening ? "sq-listen-hide" : ""}`}
                 disabled={busy}
                 onListenWord={() =>
                   void playWordModel(
@@ -516,7 +555,7 @@ export function T1ListenRepeat({
                 sentenceLabel="Nghe câu"
               />
 
-              <div className={listening ? "sq-listen-hide" : ""}>
+              <div className={`shrink-0 ${listening ? "sq-listen-hide" : ""}`}>
                 <SyllableBubbles
                   parts={parts}
                   stressIndex={stressIdx}
@@ -528,22 +567,14 @@ export function T1ListenRepeat({
 
               {question.longSentence ? (
                 <div
-                  className={`mt-3 w-full overflow-hidden rounded-2xl bg-[#E8F1FF] px-3 py-2.5 text-center md:mt-4 md:max-h-[32vh] md:px-6 md:py-3 ${
-                    listening ? "max-h-none" : "max-h-[28vh]"
-                  }`}
+                  className={`mt-2 w-full shrink-0 ${listening ? "sq-listen-hide" : ""}`}
                 >
-                  <div
-                    className={`flex flex-wrap items-center justify-center gap-2 ${listening ? "sq-listen-hide" : ""}`}
-                  >
-                    <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
-                      <BookOpen className="h-4 w-4" aria-hidden />
-                      Câu mẫu
-                    </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setFocusSentence(false)}
-                        className={`sq-ui inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold ${
+                        className={`sq-ui inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-extrabold ${
                           !longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
@@ -555,7 +586,7 @@ export function T1ListenRepeat({
                       <button
                         type="button"
                         onClick={() => setFocusSentence(true)}
-                        className={`sq-ui inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-extrabold ${
+                        className={`sq-ui inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-extrabold ${
                           longMode
                             ? "bg-[#1E4FA3] text-white"
                             : "bg-white text-[#1E4FA3] ring-1 ring-[#BFDBFE]"
@@ -575,29 +606,17 @@ export function T1ListenRepeat({
                         true,
                       )}
                     />
-                  ) : (
-                    <LivePromptHighlight
-                      text={question.longSentence}
-                      heard={speech.heardText}
-                      className="mt-2 text-center text-base font-semibold leading-relaxed text-[#0B1220] md:text-xl"
-                    />
-                  )}
-                  {question.longSentenceVi && !listening ? (
-                    <p className="sq-ui mt-2 text-center text-base font-semibold text-[#475569]">
+                  ) : null}
+                  {question.longSentenceVi ? (
+                    <p className="sq-ui mt-2 text-center text-sm font-semibold text-[#475569] md:text-base">
                       {question.longSentenceVi}
                     </p>
                   ) : null}
                 </div>
-              ) : listening ? null : (
-                <LivePromptHighlight
-                  text={word}
-                  heard={speech.heardText}
-                  className="mt-2 font-display text-xl font-black md:text-2xl"
-                />
-              )}
+              ) : null}
 
               {showTip && !listening ? (
-                <div className="mt-2">
+                <div className="mt-2 shrink-0">
                   <FlipTipCard
                     frontTitle="Mặt trước"
                     frontBody={
@@ -667,30 +686,6 @@ export function T1ListenRepeat({
         }}
       />
 
-      <ManualGradeBar
-        emphasize={speech.forceManual}
-        disabled={busy}
-        onPass={() =>
-          void finish(
-            manualPass({
-              question,
-              attempt,
-              heardText: speech.heardText,
-            }),
-            "complete",
-          )
-        }
-        onFail={() =>
-          void finish(
-            manualFail({
-              question,
-              attempt,
-              heardText: speech.heardText,
-            }),
-            attempt >= 3 ? "complete" : "retry",
-          )
-        }
-      />
     </div>
   );
 }
