@@ -122,7 +122,7 @@ export function isCjkLocale(id: PracticeLocaleId = activeLocale): boolean {
   return id === "ja" || id === "zh" || id === "ko";
 }
 
-/** Topics present in the MVP CJK packs (EN keeps the full set). */
+/** CJK banks mirror the full EN topic set (parity build). */
 export const CJK_TOPIC_IDS = [
   "all",
   "general",
@@ -130,6 +130,13 @@ export const CJK_TOPIC_IDS = [
   "hospitality",
   "office",
   "tech",
+  "business",
+  "engineering",
+  "family",
+  "health",
+  "interview",
+  "logistics",
+  "tourism",
 ] as const;
 
 export function topicsForLocale(id: PracticeLocaleId): readonly string[] {
@@ -138,9 +145,11 @@ export function topicsForLocale(id: PracticeLocaleId): readonly string[] {
 }
 
 export function topicAllowedForLocale(
-  locale: PracticeLocaleId,
-  topic: string,
+  _locale: PracticeLocaleId,
+  _topic: string,
 ): boolean {
-  if (locale === "en") return true;
-  return (CJK_TOPIC_IDS as readonly string[]).includes(topic);
+  // JA/ZH/KO banks now mirror the full EN topic catalog.
+  void _locale;
+  void _topic;
+  return true;
 }

@@ -120,9 +120,9 @@ for (const [label, pass] of sourceChecks) {
 
 const bankOk =
   banks.en.length === 1748 &&
-  banks.ja.length === 600 &&
-  banks.zh.length === 600 &&
-  banks.ko.length === 600;
+  banks.ja.length === 1748 &&
+  banks.zh.length === 1748 &&
+  banks.ko.length === 1748;
 console.log(
   `${bankOk ? "OK" : "FAIL"} bank sizes EN=${banks.en.length} JA=${banks.ja.length} ZH=${banks.zh.length} KO=${banks.ko.length}`,
 );
