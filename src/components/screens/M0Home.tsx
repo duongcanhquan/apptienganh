@@ -5,6 +5,7 @@ import {
   ArrowRight,
   AudioLines,
   Briefcase,
+  BadgeDollarSign,
   Building2,
   Check,
   Coffee,
@@ -13,17 +14,22 @@ import {
   Gauge,
   GraduationCap,
   Hash,
+  HeartPulse,
   HelpCircle,
   Layers,
   MessageSquare,
   Mic,
+  Plane,
   RefreshCw,
   Search,
   Signal,
   Sparkles,
   Sprout,
+  Truck,
+  Users,
   Utensils,
   Video,
+  Wrench,
   Zap,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -63,11 +69,17 @@ const MODE_ICONS: Record<SentenceMode, LucideIcon> = {
 const TOPIC_ICONS: Record<TopicFilter, LucideIcon> = {
   all: Sparkles,
   general: Coffee,
+  family: Users,
   campus: GraduationCap,
   interview: Briefcase,
   office: Building2,
   hospitality: Utensils,
+  tourism: Plane,
   tech: Cpu,
+  engineering: Wrench,
+  health: HeartPulse,
+  business: BadgeDollarSign,
+  logistics: Truck,
 };
 
 const TOPIC_TONE: Record<TopicFilter, { idle: string; on: string; plate: string }> = {
@@ -105,6 +117,36 @@ const TOPIC_TONE: Record<TopicFilter, { idle: string; on: string; plate: string 
     idle: "bg-[#CCFBF1] text-[#115E59] ring-[#5EEAD4]",
     on: "bg-gradient-to-br from-[#0F766E] to-[#14B8A6] text-white ring-[#0F766E] shadow-lg shadow-teal-700/25",
     plate: "bg-[#0F766E] text-white",
+  },
+  family: {
+    idle: "bg-[#FCE7F3] text-[#9D174D] ring-[#F9A8D4]",
+    on: "bg-gradient-to-br from-[#BE185D] to-[#EC4899] text-white ring-[#BE185D] shadow-lg shadow-pink-700/25",
+    plate: "bg-[#BE185D] text-white",
+  },
+  tourism: {
+    idle: "bg-[#CFFAFE] text-[#155E75] ring-[#67E8F9]",
+    on: "bg-gradient-to-br from-[#0E7490] to-[#06B6D4] text-white ring-[#0E7490] shadow-lg shadow-cyan-700/25",
+    plate: "bg-[#0E7490] text-white",
+  },
+  engineering: {
+    idle: "bg-[#FFEDD5] text-[#7C2D12] ring-[#FDBA74]",
+    on: "bg-gradient-to-br from-[#9A3412] to-[#EA580C] text-white ring-[#9A3412] shadow-lg shadow-orange-800/25",
+    plate: "bg-[#9A3412] text-white",
+  },
+  health: {
+    idle: "bg-[#FEE2E2] text-[#9F1239] ring-[#FECDD3]",
+    on: "bg-gradient-to-br from-[#9F1239] to-[#E11D48] text-white ring-[#9F1239] shadow-lg shadow-rose-800/25",
+    plate: "bg-[#9F1239] text-white",
+  },
+  business: {
+    idle: "bg-[#FEF9C3] text-[#854D0E] ring-[#FDE047]",
+    on: "bg-gradient-to-br from-[#A16207] to-[#EAB308] text-white ring-[#A16207] shadow-lg shadow-yellow-700/25",
+    plate: "bg-[#A16207] text-white",
+  },
+  logistics: {
+    idle: "bg-[#E0E7FF] text-[#312E81] ring-[#A5B4FC]",
+    on: "bg-gradient-to-br from-[#3730A3] to-[#4F46E5] text-white ring-[#3730A3] shadow-lg shadow-indigo-800/25",
+    plate: "bg-[#3730A3] text-white",
   },
 };
 
@@ -400,9 +442,7 @@ export function M0Home() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setTopic(id)}
-                      className={`sq-ui relative flex min-h-12 items-center gap-2 rounded-2xl px-2.5 py-2 text-left ring-1 transition active:scale-[0.98] sm:min-h-14 ${
-                        id === "tech" ? "col-span-2 sm:col-span-1" : ""
-                      } ${active ? tone.on : tone.idle}`}
+                      className={`sq-ui relative flex min-h-11 items-center gap-2 rounded-2xl px-2.5 py-1.5 text-left ring-1 transition active:scale-[0.98] sm:min-h-12 ${active ? tone.on : tone.idle}`}
                     >
                       <span
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${

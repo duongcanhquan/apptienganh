@@ -17,7 +17,7 @@ import {
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { playRetry } from "@/lib/sfx";
-import { playText, stopSpeaking } from "@/lib/tts";
+import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion, LyonMood } from "@/types/game";
 import { QUESTION_TYPE_LABELS } from "@/types/game";
 import { FlipTipCard } from "@/components/FlipTipCard";
@@ -482,7 +482,7 @@ export function T3TalkRetry({
                       type="button"
                       disabled={busy}
                       onClick={() => {
-                        void playText(sampleTarget, {
+                        void playSample(question.id, sampleTarget, {
                           rate: step === 3 && step3Attempt > 1 ? 0.7 : 0.9,
                         }).catch(() =>
                           setStatus("Không phát được — thử lại."),

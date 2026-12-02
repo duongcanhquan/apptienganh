@@ -88,6 +88,7 @@ async def generate(
     *,
     force: bool = False,
     ids: set[str] | None = None,
+    contains: set[str] | None = None,
     acts: set[int] | None = None,
     voice: str = VOICE,
     prefer_long: bool = False,
@@ -102,6 +103,8 @@ async def generate(
         if not qid:
             continue
         if ids and qid not in ids:
+            continue
+        if contains and not any(part in qid for part in contains):
             continue
         act = q.get("act") or q.get("round")
         if acts and act not in acts:
@@ -154,6 +157,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--ids", nargs="+")
+    parser.add_argument(
+        "--contains",
+        nargs="+",
+        help="Only question ids that include one of these fragments",
+    )
     parser.add_argument("--acts", nargs="+", type=int, help="Only acts 1 2 3 4")
     parser.add_argument("--voice", default=VOICE)
     parser.add_argument(
@@ -168,11 +176,13 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     ids = set(args.ids) if args.ids else None
+    contains = set(args.contains) if args.contains else None
     acts = set(args.acts) if args.acts else None
     asyncio.run(
         generate(
             force=args.force,
             ids=ids,
+            contains=contains,
             acts=acts,
             voice=args.voice,
             prefer_long=args.prefer_long,

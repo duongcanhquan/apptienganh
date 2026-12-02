@@ -7,11 +7,17 @@ export type ActNumber = RoundNumber;
 
 export type TopicId =
   | "general"
+  | "family"
   | "campus"
   | "interview"
   | "office"
   | "hospitality"
-  | "tech";
+  | "tourism"
+  | "tech"
+  | "engineering"
+  | "health"
+  | "business"
+  | "logistics";
 
 export type TopicFilter = TopicId | "all";
 
@@ -213,11 +219,17 @@ export interface GameState {
 export const TOPIC_OPTIONS: { id: TopicFilter; label: string }[] = [
   { id: "all", label: "Tất cả" },
   { id: "general", label: "Đời sống" },
+  { id: "family", label: "Gia đình" },
   { id: "campus", label: "Campus" },
   { id: "interview", label: "Phỏng vấn" },
   { id: "office", label: "Công sở" },
-  { id: "hospitality", label: "Nhà hàng - KS" },
+  { id: "hospitality", label: "Nhà hàng" },
+  { id: "tourism", label: "Du lịch" },
   { id: "tech", label: "Công nghệ" },
+  { id: "engineering", label: "Kỹ thuật" },
+  { id: "health", label: "Y tế" },
+  { id: "business", label: "Kinh doanh" },
+  { id: "logistics", label: "Logistics" },
 ];
 
 export const LEVEL_OPTIONS: { id: LevelFilter; label: string }[] = [

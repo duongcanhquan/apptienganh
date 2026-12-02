@@ -36,9 +36,16 @@ const PARTNERS: Record<
 };
 
 export function partnerForTopic(topic: TopicFilter): PartnerKind {
-  if (topic === "interview" || topic === "office") return "hr";
-  if (topic === "hospitality") return "vip";
-  if (topic === "tech") return "pm";
+  if (
+    topic === "interview" ||
+    topic === "office" ||
+    topic === "business" ||
+    topic === "logistics"
+  ) {
+    return "hr";
+  }
+  if (topic === "hospitality" || topic === "tourism") return "vip";
+  if (topic === "tech" || topic === "engineering") return "pm";
   return "lecturer";
 }
 
