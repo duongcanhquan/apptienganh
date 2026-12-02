@@ -37,14 +37,15 @@ export function M4Question() {
     openGuide,
     showGuide,
     closeGuide,
+    practiceLocale,
   } = useGame();
 
   const listening = lyonMood === "listening";
   const audioLevel = useMicLevel(listening);
 
   useEffect(() => {
-    preloadNextInQueue(roundQuestions, questionIndex);
-  }, [roundQuestions, questionIndex]);
+    preloadNextInQueue(roundQuestions, questionIndex, practiceLocale);
+  }, [roundQuestions, questionIndex, practiceLocale]);
 
   const handleComplete = useCallback(
     (outcome: ScoreOutcome) => {

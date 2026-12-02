@@ -190,9 +190,11 @@ export function filterCandidates(params: {
   mode: SentenceMode;
   usedIds: string[];
   adaptiveLevel: LevelId;
+  practiceLocale?: PracticeLocaleId;
 }): BankQuestion[] {
   const used = new Set(params.usedIds);
-  return allBankQuestions().filter((q) => {
+  const locale = params.practiceLocale ?? getPracticeLocale();
+  return allBankQuestions(locale).filter((q) => {
     if (q.act !== params.act) return false;
     if (used.has(q.id)) return false;
     if (params.topic !== "all" && q.topic !== params.topic) return false;
@@ -219,6 +221,7 @@ export function pickQuestions(params: {
   count?: number;
   /** 4-digit classroom seed — same code → same draw on every PC */
   classroomSeed?: string;
+  practiceLocale?: PracticeLocaleId;
 }): { questions: BankQuestion[]; adaptiveLevel: LevelId } {
   const count = params.count ?? DRAW_PER_ACT;
   const adaptiveLevel = params.adaptiveLevel;
@@ -233,12 +236,15 @@ export function pickQuestions(params: {
       )
     : undefined;
 
+  const locale = params.practiceLocale ?? getPracticeLocale();
+
   const pickFrom = (level: LevelFilter, softTopic: boolean, salt = 0) => {
     const poolSeed =
       actSeed != null ? (actSeed + salt * 9973) >>> 0 : undefined;
     const pool = fisherYatesShuffle(
       filterCandidates({
         ...params,
+        practiceLocale: locale,
         level: level === "adaptive" ? "adaptive" : level,
         adaptiveLevel,
         topic: softTopic ? "all" : params.topic,
@@ -285,7 +291,7 @@ export function pickQuestions(params: {
     // 3) Same topic, any difficulty, keep mode
     () =>
       fisherYatesShuffle(
-        allBankQuestions().filter((q) => {
+        allBankQuestions(locale).filter((q) => {
           if (q.act !== params.act || used.has(q.id)) return false;
           if (params.topic !== "all" && q.topic !== params.topic) return false;
           if (params.mode === "long-shadowing" && !matchesMode(q, params.mode)) {
@@ -298,7 +304,7 @@ export function pickQuestions(params: {
     // 4) Any topic, any difficulty, keep mode
     () =>
       fisherYatesShuffle(
-        allBankQuestions().filter((q) => {
+        allBankQuestions(locale).filter((q) => {
           if (q.act !== params.act || used.has(q.id)) return false;
           if (params.mode === "long-shadowing" && !matchesMode(q, params.mode)) {
             return false;
@@ -310,7 +316,7 @@ export function pickQuestions(params: {
     // 5) Same topic, ignore mode & level
     () =>
       fisherYatesShuffle(
-        allBankQuestions().filter((q) => {
+        allBankQuestions(locale).filter((q) => {
           if (q.act !== params.act || used.has(q.id)) return false;
           if (params.topic !== "all" && q.topic !== params.topic) return false;
           return true;
@@ -320,7 +326,7 @@ export function pickQuestions(params: {
     // 6) Act pool unused only
     () =>
       fisherYatesShuffle(
-        allBankQuestions().filter(
+        allBankQuestions(locale).filter(
           (q) => q.act === params.act && !used.has(q.id),
         ),
         actSeed != null ? (actSeed + 7777) >>> 0 : undefined,
@@ -328,7 +334,7 @@ export function pickQuestions(params: {
     // 7) Last resort — allow reuse within act (avoid white-screen / empty round)
     () =>
       fisherYatesShuffle(
-        allBankQuestions().filter((q) => q.act === params.act),
+        allBankQuestions(locale).filter((q) => q.act === params.act),
         actSeed != null ? (actSeed + 8888) >>> 0 : undefined,
       ),
   ];

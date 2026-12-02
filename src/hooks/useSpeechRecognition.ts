@@ -10,6 +10,7 @@ import {
   unlockAllMediaPlayback,
   unlockMediaSync,
 } from "@/lib/mobileMedia";
+import { pickBestTranscript } from "@/lib/speechMatcher";
 import {
   getSpeechRecognitionConstructor,
   type SpeechRecognitionLike,
@@ -27,6 +28,11 @@ type Options = {
   interimResults?: boolean;
   /** Act/round for auto-stop timeout (1–3: 10s, 4: 20s) */
   act?: number;
+  /**
+   * Expected prompt — used to pick the best ASR alternative
+   * (homophones / near-misses) instead of always taking alt[0].
+   */
+  matchAgainst?: string;
   onFinal?: (result: SpeechResult) => void;
   onHardFailure?: (count: number, message: string) => void;
 };
@@ -37,6 +43,7 @@ export function useSpeechRecognition(options: Options = {}) {
     continuous = false,
     interimResults = true,
     act = 1,
+    matchAgainst = "",
     onFinal,
     onHardFailure,
   } = options;
@@ -53,14 +60,17 @@ export function useSpeechRecognition(options: Options = {}) {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const onFinalRef = useRef(onFinal);
   const onHardFailureRef = useRef(onHardFailure);
+  const matchAgainstRef = useRef(matchAgainst);
   const timeoutRef = useRef<number | null>(null);
   const actRef = useRef(act);
+  const committedRef = useRef("");
 
   useEffect(() => {
     onFinalRef.current = onFinal;
     onHardFailureRef.current = onHardFailure;
     actRef.current = act;
-  }, [onFinal, onHardFailure, act]);
+    matchAgainstRef.current = matchAgainst;
+  }, [onFinal, onHardFailure, act, matchAgainst]);
 
   const clearListenTimeout = useCallback(() => {
     if (timeoutRef.current != null) {
@@ -88,11 +98,13 @@ export function useSpeechRecognition(options: Options = {}) {
     recognition.lang = lang;
     recognition.continuous = continuous;
     recognition.interimResults = interimResults;
-    recognition.maxAlternatives = 1;
+    // More alts → pickBestTranscript can rescue near-miss ASR hypotheses.
+    recognition.maxAlternatives = 5;
 
     recognition.onstart = () => {
       setListening(true);
       setError(null);
+      committedRef.current = "";
       clearListenTimeout();
       timeoutRef.current = window.setTimeout(() => {
         try {
@@ -107,28 +119,45 @@ export function useSpeechRecognition(options: Options = {}) {
 
     recognition.onresult = (event) => {
       let interim = "";
-      let finalText = "";
+      const finalPieces: string[] = [];
       let conf = 0;
+      const expected = matchAgainstRef.current;
 
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
-        const alt = result[0];
-        if (!alt) continue;
+        if (!result) continue;
+
         if (result.isFinal) {
-          finalText += alt.transcript;
-          conf = alt.confidence ?? 0;
+          const alts: Array<{ transcript: string; confidence: number }> = [];
+          for (let a = 0; a < Math.min(result.length || 1, 5); a += 1) {
+            const alt = result[a];
+            if (!alt?.transcript?.trim()) continue;
+            alts.push({
+              transcript: alt.transcript.trim(),
+              confidence: alt.confidence ?? 0,
+            });
+          }
+          const picked = pickBestTranscript(alts, expected);
+          if (picked.transcript) {
+            finalPieces.push(picked.transcript);
+            if (picked.confidence > 0) conf = picked.confidence;
+          }
         } else {
-          interim += alt.transcript;
+          const alt = result[0];
+          if (alt?.transcript) interim += alt.transcript;
         }
       }
 
       if (interim) setInterimTranscript(interim.trim());
 
-      if (finalText.trim()) {
+      if (finalPieces.length) {
         clearListenTimeout();
-        const transcript = finalText.trim();
-        // 0 means the engine gave no confidence (common on Chrome and Safari).
-        // Keep it as unknown instead of inventing a passing score.
+        const piece = finalPieces.join(" ").trim();
+        const transcript = continuous
+          ? `${committedRef.current} ${piece}`.trim()
+          : piece;
+        committedRef.current = transcript;
+
         const safeConfidence = conf > 0 ? conf : 0;
         setFinalTranscript(transcript);
         setInterimTranscript("");
@@ -190,13 +219,16 @@ export function useSpeechRecognition(options: Options = {}) {
     setInterimTranscript("");
     setFinalTranscript("");
     setConfidence(0);
+    committedRef.current = "";
 
     const begin = () => {
       try {
+        recognition.lang = lang;
         recognition.start();
       } catch {
         try {
           recognition.abort();
+          recognition.lang = lang;
           recognition.start();
         } catch (err) {
           const msg =
@@ -233,7 +265,7 @@ export function useSpeechRecognition(options: Options = {}) {
       return;
     }
     begin();
-  }, [bumpFailure]);
+  }, [bumpFailure, lang]);
 
   const stop = useCallback(() => {
     clearListenTimeout();
@@ -246,6 +278,7 @@ export function useSpeechRecognition(options: Options = {}) {
 
   const reset = useCallback(() => {
     clearListenTimeout();
+    committedRef.current = "";
     setInterimTranscript("");
     setFinalTranscript("");
     setConfidence(0);

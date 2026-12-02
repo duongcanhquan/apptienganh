@@ -302,6 +302,10 @@ export function T3TalkRetry({
   const speech = useSpeechRecognition({
     lang: speechLang,
     act: 4,
+    matchAgainst:
+      step === 1
+        ? sample || ask
+        : evaluation?.correctedSentence || sample || ask,
     onFinal: (result) => {
       if (step === 1) {
         void stopRecording();
@@ -487,6 +491,7 @@ export function T3TalkRetry({
                       onClick={() => {
                         void playSample(question.id, sampleTarget, {
                           rate: step === 3 && step3Attempt > 1 ? 0.7 : 0.9,
+                          locale: practiceLocale,
                         }).catch(() =>
                           setStatus("Không phát được — thử lại."),
                         );

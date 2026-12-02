@@ -110,6 +110,7 @@ export function T2FillWord({
   const speech = useSpeechRecognition({
     lang: speechLang,
     act: 3,
+    matchAgainst: step === "sentence" ? fullSentence || answer : answer,
     onFinal: (result) => {
       const sayingSentence = step === "sentence";
       const expected = sayingSentence ? fullSentence || answer : answer;
@@ -270,14 +271,18 @@ export function T2FillWord({
               className="mt-2"
               disabled={busy}
               onListenWord={() => {
-                void playSample(question.id, answer, { rate: 1 }).catch(() =>
-                  setStatus("Không phát được — thử lại."),
-                );
+                void playSample(question.id, answer, {
+                  rate: 1,
+                  locale: practiceLocale,
+                }).catch(() => setStatus("Không phát được — thử lại."));
               }}
               onListenSentence={
                 fullSentence
                   ? () => {
-                      void playText(fullSentence, { rate: 0.95 }).catch(() =>
+                      void playText(fullSentence, {
+                        rate: 0.95,
+                        locale: practiceLocale,
+                      }).catch(() =>
                         setStatus("Không phát được câu — thử lại."),
                       );
                     }

@@ -410,6 +410,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       adaptiveLevel: prev.adaptiveLevel,
       count: 4,
       classroomSeed: prev.classroomSeed,
+      practiceLocale: prev.practiceLocale,
     });
 
     if (!picked.questions.length) {
@@ -867,6 +868,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       classroomSeed: prev.classroomSeed
         ? `${prev.classroomSeed}-swap`
         : undefined,
+      practiceLocale: prev.practiceLocale,
     });
     const replacement = picked.questions[0];
     if (!replacement) return null;

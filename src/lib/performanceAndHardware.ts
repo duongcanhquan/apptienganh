@@ -26,18 +26,31 @@ export function r2AudioUrl(
   return `${base}/${folder}/${questionId}.mp3`;
 }
 
+function preloadCacheKey(
+  questionId: string,
+  locale?: PracticeLocaleId,
+): string {
+  const prefix = getPracticeLocaleConfig(locale).audioPrefix || "en";
+  return `${prefix}:${questionId}`;
+}
+
 /** Prefetch next question MP3 into browser cache (0ms start when playing). */
-export function preloadQuestionAudio(questionId: string | null | undefined): void {
+export function preloadQuestionAudio(
+  questionId: string | null | undefined,
+  locale?: PracticeLocaleId,
+): void {
   if (typeof window === "undefined" || !questionId) return;
-  const url = r2AudioUrl(questionId);
+  const url = r2AudioUrl(questionId, locale);
   if (!url) return;
-  if (PRELOAD_CACHE.has(questionId)) return;
+  const key = preloadCacheKey(questionId, locale);
+  if (PRELOAD_CACHE.has(key)) return;
   try {
     const audio = new Audio();
     audio.preload = "auto";
-    audio.crossOrigin = "anonymous";
+    // Match playMp3: omit crossOrigin so playback works even if CORS
+    // origins lag behind custom production domains.
     audio.src = url;
-    PRELOAD_CACHE.set(questionId, audio);
+    PRELOAD_CACHE.set(key, audio);
     // Kick network fetch without playing
     void audio.load();
   } catch {
@@ -48,9 +61,10 @@ export function preloadQuestionAudio(questionId: string | null | undefined): voi
 export function preloadNextInQueue(
   questions: Array<{ id: string }>,
   index: number,
+  locale?: PracticeLocaleId,
 ): void {
   const next = questions[index + 1];
-  if (next) preloadQuestionAudio(next.id);
+  if (next) preloadQuestionAudio(next.id, locale);
 }
 
 /** Single shared AudioContext for the whole app (mic level, SFX analysis, etc.). */

@@ -1,5 +1,5 @@
 /**
- * Smoke-check R2 sample audio + mobile detection helpers (Node).
+ * Smoke-check R2 sample audio + source wiring (Node).
  * Run: node scripts/verify-media-paths.mjs
  */
 import { readFileSync } from "node:fs";
@@ -14,27 +14,54 @@ if (!base) {
 }
 const rootUrl = base.replace(/\/$/, "");
 
+function loadIds(rel) {
+  return JSON.parse(readFileSync(resolve(root, rel), "utf8")).questions.map(
+    (q) => q.id,
+  );
+}
+
+const banks = {
+  en: loadIds("src/data/speak-quest-full-bank-v3.json"),
+  ja: loadIds("src/data/speak-quest-bank-ja.json"),
+  zh: loadIds("src/data/speak-quest-bank-zh.json"),
+  ko: loadIds("src/data/speak-quest-bank-ko.json"),
+};
+
+function pick(ids) {
+  const n = ids.length;
+  return [ids[0], ids[Math.floor(n / 2)], ids[n - 1]].filter(Boolean);
+}
+
 const checksHttp = [
-  ["EN", "audio/R1-01.mp3"],
-  ["EN", "audio/R2-01.mp3"],
-  ["EN", "audio/R3-01.mp3"],
-  ["EN", "audio/R4-01.mp3"],
-  // CJK layout (may 404 until upload workflow finishes)
-  ["JA", "audio/ja/JA-R1-GEN-E01.mp3"],
-  ["ZH", "audio/zh/ZH-R1-GEN-E01.mp3"],
-  ["KO", "audio/ko/KO-R1-GEN-E01.mp3"],
+  ...pick(banks.en).map((id) => ["EN", `audio/${id}.mp3`]),
+  ...pick(banks.ja).map((id) => ["JA", `audio/ja/${id}.mp3`]),
+  ...pick(banks.zh).map((id) => ["ZH", `audio/zh/${id}.mp3`]),
+  ...pick(banks.ko).map((id) => ["KO", `audio/ko/${id}.mp3`]),
 ];
 
 let ok = 0;
-let cjkReady = 0;
+const byLocale = { EN: 0, JA: 0, ZH: 0, KO: 0 };
 for (const [label, path] of checksHttp) {
   const url = `${rootUrl}/${path}`;
-  const res = await fetch(url, { method: "HEAD" });
-  const pass = res.ok;
-  console.log(`${pass ? "OK" : "MISS"} ${label} → ${res.status} ${url}`);
+  let pass = false;
+  let status = 0;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const res = await fetch(url, { method: "HEAD" });
+    status = res.status;
+    if (res.ok) {
+      pass = true;
+      break;
+    }
+    if (status === 429) {
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      continue;
+    }
+    break;
+  }
+  console.log(`${pass ? "OK" : "MISS"} ${label} → ${status} ${url}`);
   if (pass) {
     ok += 1;
-    if (label !== "EN") cjkReady += 1;
+    byLocale[label] += 1;
   }
 }
 
@@ -49,6 +76,7 @@ const hardwareSrc = readFileSync(
 const localeSrc = readFileSync(resolve(root, "src/lib/practiceLocale.ts"), "utf8");
 const mobileSrc = readFileSync(resolve(root, "src/lib/mobileMedia.ts"), "utf8");
 const ttsSrc = readFileSync(resolve(root, "src/lib/tts.ts"), "utf8");
+const sessionSrc = readFileSync(resolve(root, "src/lib/sessionEngine.ts"), "utf8");
 
 const sourceChecks = [
   [
@@ -62,6 +90,15 @@ const sourceChecks = [
     localeSrc.includes('audioPrefix: "ja"') &&
       localeSrc.includes('audioPrefix: "zh"') &&
       localeSrc.includes('audioPrefix: "ko"'),
+  ],
+  [
+    "preload accepts locale",
+    /preloadQuestionAudio\([\s\S]*locale\?:/.test(hardwareSrc) &&
+      /preloadNextInQueue\([\s\S]*locale\?:/.test(hardwareSrc),
+  ],
+  [
+    "pickQuestions accepts practiceLocale",
+    sessionSrc.includes("practiceLocale?: PracticeLocaleId"),
   ],
   [
     "no maxTouchPoints-only mobile detect",
@@ -81,16 +118,23 @@ for (const [label, pass] of sourceChecks) {
   if (!pass) sourceOk = false;
 }
 
-const enOk = ok >= 4 && mRes.ok;
-if (!enOk || !sourceOk) {
-  console.error("\nMedia path verification FAILED (English/CDN layout)");
+const bankOk =
+  banks.en.length === 1748 &&
+  banks.ja.length === 600 &&
+  banks.zh.length === 600 &&
+  banks.ko.length === 600;
+console.log(
+  `${bankOk ? "OK" : "FAIL"} bank sizes EN=${banks.en.length} JA=${banks.ja.length} ZH=${banks.zh.length} KO=${banks.ko.length}`,
+);
+
+const httpOk = ok === checksHttp.length && mRes.ok;
+if (!httpOk || !sourceOk || !bankOk) {
+  console.error("\nMedia path verification FAILED");
+  console.error(
+    `HTTP samples ${ok}/${checksHttp.length} (EN ${byLocale.EN}/3 JA ${byLocale.JA}/3 ZH ${byLocale.ZH}/3 KO ${byLocale.KO}/3)`,
+  );
   process.exit(1);
 }
 console.log(
-  `\nMedia path verification PASSED (EN CDN OK; CJK uploaded ${cjkReady}/3 sample keys)`,
+  `\nMedia path verification PASSED (CDN samples OK; banks EN/JA/ZH/KO wired)`,
 );
-if (cjkReady < 3) {
-  console.log(
-    "Note: CJK MP3s not on R2 yet — run generate_audio + upload_r2 or GitHub workflow.",
-  );
-}

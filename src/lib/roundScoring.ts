@@ -4,7 +4,13 @@ import {
   includesWord,
   sentenceMatchRatio,
 } from "@/lib/pronunciation";
-import { matchesTargetWord, sentenceMatchScore, speechTokens, stringSimilarity } from "@/lib/speechMatcher";
+import {
+  isShortSpeechTarget,
+  matchesTargetWord,
+  sentenceMatchScore,
+  speechTokens,
+  stringSimilarity,
+} from "@/lib/speechMatcher";
 import { starsFromRatio } from "@/lib/scoring";
 
 /** Ngưỡng để qua câu. Dưới mức này được nói lại. */
@@ -66,8 +72,8 @@ export function spokenMatchPercent(expected: string, transcript: string): number
   const want = expected.trim();
   const heard = transcript.trim();
   if (!want || !heard) return 0;
-  const targetWords = want.split(/\s+/).filter(Boolean);
-  if (targetWords.length <= 2) {
+  // CJK has no spaces — use character tokens, not English word split.
+  if (isShortSpeechTarget(want)) {
     if (matchesTargetWord(heard, want)) return 100;
     let best = stringSimilarity(heard, want);
     for (const token of speechTokens(heard)) {

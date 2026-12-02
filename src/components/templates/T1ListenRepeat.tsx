@@ -241,6 +241,7 @@ export function T1ListenRepeat({
   const speech = useSpeechRecognition({
     lang: speechLang,
     act: question.act,
+    matchAgainst: longMode ? speakTarget : word || speakTarget,
     onFinal: (result) => {
       const outcome = scoreRound1or2({
         question: {
@@ -365,7 +366,10 @@ export function T1ListenRepeat({
     setBusy(true);
     setStatus(null);
     try {
-      await playSample(question.id, word || speakTarget, { rate });
+      await playSample(question.id, word || speakTarget, {
+        rate,
+        locale: practiceLocale,
+      });
     } catch {
       setStatus("Không phát được — thử lại.");
     } finally {
@@ -378,7 +382,7 @@ export function T1ListenRepeat({
     setBusy(true);
     setStatus(null);
     try {
-      await playText(question.longSentence, { rate });
+      await playText(question.longSentence, { rate, locale: practiceLocale });
     } catch {
       setStatus("Không phát được câu — thử lại.");
     } finally {

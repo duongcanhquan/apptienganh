@@ -1,6 +1,7 @@
 /**
  * Fair speech matching: EN contractions + WER; CJK keeps script and
- * compares character tokens.
+ * compares character tokens. Prefer recall on short targets, precision
+ * on long ones (no “said 2 chars → pass whole sentence”).
  */
 
 const CJK_CHAR =
@@ -57,6 +58,39 @@ const CONTRACTIONS: Record<string, string> = {
   "they'd": "they would",
 };
 
+/** Common ASR / spelling variants → canonical token. */
+const EN_VARIANTS: Record<string, string> = {
+  ok: "okay",
+  gonna: "going to",
+  wanna: "want to",
+  gotta: "got to",
+  kinda: "kind of",
+  sorta: "sort of",
+  lemme: "let me",
+  gimme: "give me",
+  dunno: "do not know",
+  yeah: "yes",
+  yep: "yes",
+  nope: "no",
+  colour: "color",
+  favour: "favor",
+  favourite: "favorite",
+  centre: "center",
+  theatre: "theater",
+  travelling: "traveling",
+  practise: "practice",
+};
+
+const EN_FILLERS = new Set([
+  "um",
+  "uh",
+  "erm",
+  "ah",
+  "hmm",
+  "huh",
+  "like",
+]);
+
 /** Lowercase, strip punctuation; CJK keeps letters, EN expands contractions. */
 export function normalizeSpeechText(input: string): string {
   if (isCjkText(input)) {
@@ -77,10 +111,21 @@ export function normalizeSpeechText(input: string): string {
     .replace(/\s+/g, " ")
     .trim();
 
-  // Expand contractions token-wise
   s = s
     .split(" ")
     .map((tok) => CONTRACTIONS[tok] ?? tok)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  s = s
+    .split(" ")
+    .flatMap((tok) => {
+      const mapped = EN_VARIANTS[tok];
+      if (!mapped) return [tok];
+      return mapped.split(" ");
+    })
+    .filter((tok) => tok && !EN_FILLERS.has(tok))
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
@@ -159,23 +204,47 @@ export function wordSimilarity(reference: string, hypothesis: string): number {
   return Math.max(0, Math.min(1, 1 - wordErrorRate(reference, hypothesis)));
 }
 
-/** Whole-word / fuzzy match for short targets (R1–R2 words). */
+/** Short target? CJK uses character count; EN uses space words. */
+export function isShortSpeechTarget(expected: string): boolean {
+  if (isCjkText(expected)) {
+    return speechTokens(expected).length <= 4;
+  }
+  return expected.trim().split(/\s+/).filter(Boolean).length <= 2;
+}
+
+/**
+ * Whole-word / fuzzy match for short targets (R1–R2 words).
+ * Long CJK sentences must NOT pass when the learner only said a fragment.
+ */
 export function matchesTargetWord(
   transcript: string,
   expected: string,
 ): boolean {
   const want = normalizeSpeechText(expected);
   if (!want) return false;
+
   if (isCjkText(expected) || isCjkText(transcript)) {
     const heard = normalizeSpeechText(transcript);
     if (!heard) return false;
-    if (heard.includes(want) || want.includes(heard)) return true;
-    return stringSimilarity(heard, want) >= 0.72;
+    if (heard === want) return true;
+
+    const short = isShortSpeechTarget(expected);
+    if (short) {
+      if (heard.includes(want) || want.includes(heard)) return true;
+      return stringSimilarity(heard, want) >= 0.72;
+    }
+
+    // Long target: require substantial coverage, not a tiny substring.
+    if (heard.includes(want)) return true;
+    if (want.includes(heard) && heard.length / want.length >= 0.78) {
+      return true;
+    }
+    return stringSimilarity(heard, want) >= 0.82;
   }
+
   const parts = speechTokens(transcript);
   if (parts.includes(want)) return true;
   if (parts.join("") === want.replace(/\s+/g, "")) return true;
-  // Fuzzy: any token close enough (typos / near-homophones length-tolerant)
   for (const p of parts) {
     if (stringSimilarity(p, want) >= 0.82) return true;
   }
@@ -207,4 +276,43 @@ export function sentenceMatchScore(
   const overlap = hit / a.length;
   const werScore = wordSimilarity(expected, transcript);
   return overlap * 0.55 + werScore * 0.45;
+}
+
+/**
+ * Pick the ASR alternative that best matches the expected prompt.
+ * Falls back to the first non-empty candidate.
+ */
+export function pickBestTranscript(
+  candidates: Array<{ transcript: string; confidence?: number }>,
+  expected?: string,
+): { transcript: string; confidence: number } {
+  const cleaned = candidates
+    .map((c) => ({
+      transcript: (c.transcript || "").trim(),
+      confidence: c.confidence && c.confidence > 0 ? c.confidence : 0,
+    }))
+    .filter((c) => c.transcript);
+
+  if (cleaned.length === 0) {
+    return { transcript: "", confidence: 0 };
+  }
+  if (!expected?.trim() || cleaned.length === 1) {
+    return cleaned[0];
+  }
+
+  let best = cleaned[0];
+  let bestScore = -1;
+  for (const c of cleaned) {
+    const percent = isShortSpeechTarget(expected)
+      ? matchesTargetWord(c.transcript, expected)
+        ? 1
+        : stringSimilarity(c.transcript, expected)
+      : sentenceMatchScore(expected, c.transcript);
+    const score = percent * 0.88 + (c.confidence > 0 ? c.confidence : 0.35) * 0.12;
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
 }
