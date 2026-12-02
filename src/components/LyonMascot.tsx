@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LyonAnimatedRig } from "@/components/LyonAnimatedRig";
 import type { LyonMood } from "@/types/game";
 
@@ -14,61 +14,81 @@ type Props = {
   message?: string;
   size?: Size;
   className?: string;
-  /** 0–100 mic energy for audio-reactive aura / ears */
+  /** 0–100 mic energy for audio-reactive aura */
   audioLevel?: number;
   fever?: boolean;
 };
 
-/** Clamp-friendly CSS sizes — safe under Windows 125%/150% scaling + short laptops. */
-const SIZE_CSS: Record<Size, string> = {
-  sm: "clamp(2.75rem, 7.5vmin, 4.5rem)",
-  md: "clamp(3.5rem, 10vmin, 5.75rem)",
-  lg: "clamp(4.5rem, 13vmin, 8rem)",
+/** Portrait frame so the full body stays inside the phone rows. */
+const FRAME: Record<Size, { width: string; height: string }> = {
+  sm: { width: "3.15rem", height: "4.55rem" },
+  md: { width: "4.7rem", height: "6.15rem" },
+  lg: { width: "6rem", height: "8.4rem" },
 };
 
 const AURA: Record<LyonState, string> = {
-  idle: "from-sky-300/70 via-blue-400/40 to-transparent",
-  listening: "from-rose-400/80 via-accent-bright/50 to-transparent",
-  happy: "from-amber-300/90 via-gold/50 to-transparent",
-  encourage: "from-orange-300/70 via-amber-200/40 to-transparent",
-  celebrate: "from-yellow-200/95 via-pink-300/50 to-transparent",
-  thinking: "from-indigo-300/80 via-sky-300/40 to-transparent",
-  fever: "from-amber-200 via-yellow-400/80 to-orange-500/50",
+  idle: "bg-sky-300/50",
+  listening: "bg-rose-300/55",
+  happy: "bg-amber-300/60",
+  encourage: "bg-orange-200/70",
+  celebrate: "bg-amber-200/70",
+  thinking: "bg-sky-200/60",
+  fever: "bg-amber-300/70",
 };
 
-function mascotUrl(state: LyonState): string | null {
+const POSE: Record<
+  LyonState,
+  { animate: { y?: number[]; rotate?: number[]; scale?: number[] }; duration: number }
+> = {
+  idle: { animate: { y: [0, -4, 0] }, duration: 3.4 },
+  listening: { animate: { rotate: [-2.5, 2.5, -2.5] }, duration: 1.7 },
+  happy: { animate: { y: [0, -6, 0] }, duration: 1.15 },
+  encourage: { animate: { rotate: [-2, 2, -2] }, duration: 2.6 },
+  celebrate: { animate: { y: [0, -7, 0], scale: [1, 1.035, 1] }, duration: 1.25 },
+  thinking: { animate: { y: [0, -3, 0] }, duration: 2.8 },
+  fever: { animate: { y: [0, -5, 0], scale: [1, 1.03, 1] }, duration: 0.95 },
+};
+
+function poseName(state: LyonState): string {
+  if (state === "thinking" || state === "fever") return "happy";
+  return state;
+}
+
+function remoteMascot(state: LyonState): string | null {
   const base = process.env.NEXT_PUBLIC_R2_BASE_URL?.replace(/\/$/, "");
   if (!base) return null;
-  const mapped =
-    state === "thinking" || state === "fever" ? "happy" : state;
-  return `${base}/mascot/lyon-${mapped}.png`;
+  return `${base}/mascot/lyon-${poseName(state)}.png`;
+}
+
+function localMascot(state: LyonState): string {
+  return `/mascot/lyon-${poseName(state)}.png`;
 }
 
 function CelebrateStars() {
   const stars = [
-    { x: -72, y: -42, delay: 0 },
-    { x: 78, y: -52, delay: 0.12 },
-    { x: -56, y: 28, delay: 0.28 },
-    { x: 62, y: 24, delay: 0.4 },
+    { x: -28, y: -18, delay: 0 },
+    { x: 30, y: -22, delay: 0.2 },
+    { x: 0, y: -30, delay: 0.4 },
   ];
   return (
     <>
       {stars.map((s, i) => (
         <motion.span
           key={i}
-          className="pointer-events-none absolute left-1/2 top-1/2 text-xl"
-          initial={{ x: 0, y: 0, opacity: 0, scale: 0.4 }}
+          className="pointer-events-none absolute left-1/2 top-2 text-sm"
+          initial={{ opacity: 0, scale: 0.6 }}
           animate={{
             x: s.x,
-            y: [0, s.y, s.y - 12],
-            opacity: [0, 1, 0],
-            scale: [0.4, 1.1, 0.85],
+            y: [0, s.y],
+            opacity: [0, 0.9, 0],
+            scale: [0.6, 1, 0.8],
           }}
           transition={{
             type: "tween",
-            duration: 1.4,
+            duration: 1.6,
             repeat: Infinity,
             delay: s.delay,
+            ease: "easeInOut",
           }}
         >
           ⭐
@@ -86,25 +106,31 @@ export function LyonMascot({
   audioLevel = 0,
   fever = false,
 }: Props) {
-  const sizeCss = SIZE_CSS[size];
-  const remote = mascotUrl(state);
-  const [imgFailed, setImgFailed] = useState(false);
-  const useImage = Boolean(remote) && !imgFailed;
+  const frame = FRAME[size];
+  const remote = remoteMascot(state);
+  const local = localMascot(state);
+  const [src, setSrc] = useState(remote ?? local);
+  const [useRig, setUseRig] = useState(false);
   const isFever = fever || state === "fever";
-  const pulse = 1 + Math.min(0.22, (audioLevel / 100) * 0.22);
+  const pose = isFever ? POSE.fever : POSE[state];
+
+  useEffect(() => {
+    setSrc(remote ?? local);
+    setUseRig(false);
+  }, [local, remote]);
 
   return (
-    <div className={`flex shrink-0 flex-col items-center gap-1.5 md:gap-2 ${className}`}>
+    <div className={`flex shrink-0 flex-col items-center gap-1 ${className}`}>
       <AnimatePresence mode="wait">
         {message ? (
           <motion.div
             key={message}
-            initial={{ opacity: 0, y: 10, scale: 0.85 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.92 }}
-            transition={{ type: "spring", stiffness: 420, damping: 22 }}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ type: "tween", duration: 0.22 }}
             data-lyon-bubble
-            className="relative max-w-[min(88vw,22rem)] rounded-2xl border border-sky-100 bg-white/95 px-3 py-1.5 text-center font-medium text-[#0B1220] shadow-lg shadow-blue-900/10"
+            className="relative max-w-[min(88vw,18rem)] rounded-2xl border border-sky-100 bg-white/95 px-3 py-1.5 text-center font-medium text-[#0B1220] shadow-lg shadow-blue-900/10"
             style={{ fontSize: "clamp(0.75rem, 1.8vmin, 0.95rem)" }}
           >
             <span className="font-body">{message}</span>
@@ -113,46 +139,50 @@ export function LyonMascot({
         ) : null}
       </AnimatePresence>
 
-      <div
-        className="relative"
-        style={{
-          width: `calc(${sizeCss} + clamp(1rem, 3vmin, 2.25rem))`,
-          height: `calc(${sizeCss} + clamp(1rem, 3vmin, 2.25rem))`,
-        }}
-      >
-        <motion.div
-          className={`absolute inset-0 rounded-full bg-gradient-to-b blur-xl ${AURA[state]}`}
-          animate={{ opacity: [0.5, 0.9, 0.5], scale: pulse }}
-          transition={{
-            type: "tween",
-            duration: state === "listening" ? 0.4 : 2.2,
-            repeat: Infinity,
-          }}
+      <div className="relative" style={{ width: frame.width, height: frame.height }}>
+        <div
+          className={`pointer-events-none absolute inset-x-1 bottom-0 h-2/5 rounded-full blur-xl ${AURA[state]}`}
         />
-
         {state === "celebrate" || isFever ? <CelebrateStars /> : null}
 
-        <div
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ width: sizeCss, height: sizeCss }}
-        >
-          {useImage && remote ? (
-            <img
-              src={remote}
-              alt=""
-              aria-hidden
-              crossOrigin="anonymous"
-              className="pointer-events-none absolute inset-0 h-full w-full rounded-full object-cover opacity-25 mix-blend-multiply"
-              onError={() => setImgFailed(true)}
-            />
-          ) : null}
+        {useRig ? (
           <LyonAnimatedRig
             state={state}
             audioLevel={audioLevel}
             fever={isFever}
             className="h-full w-full"
           />
-        </div>
+        ) : (
+          <motion.div
+            className="h-full w-full origin-bottom"
+            animate={pose.animate}
+            transition={{
+              type: "tween",
+              duration: pose.duration,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+          >
+            <AnimatePresence mode="wait">
+              <motion.img
+                key={src}
+                src={src}
+                alt=""
+                aria-hidden
+                draggable={false}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.22 }}
+                className="pointer-events-none h-full w-full object-contain object-bottom select-none"
+                onError={() => {
+                  if (src !== local) setSrc(local);
+                  else setUseRig(true);
+                }}
+              />
+            </AnimatePresence>
+          </motion.div>
+        )}
       </div>
     </div>
   );

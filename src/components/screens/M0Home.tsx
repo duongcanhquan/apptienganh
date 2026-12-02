@@ -308,12 +308,12 @@ export function M0Home() {
         {/* Left — Lyon stage */}
         <section className="relative flex h-[7rem] max-h-[7rem] min-h-0 flex-row items-center overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-[#E8F1FF] via-white to-[#FEF3C7]/45 shadow-xl shadow-blue-900/10 max-lg:[&_[data-lyon-bubble]]:hidden lg:col-span-5 lg:h-auto lg:max-h-none lg:flex-col">
           <div className="pointer-events-none absolute left-1/2 top-6 h-28 w-28 -translate-x-1/2 rounded-full bg-[#FBBF24]/30 blur-2xl md:h-36 md:w-36" />
-          <div className="relative flex min-h-0 w-16 flex-none flex-col items-center justify-center px-1 py-1 lg:w-auto lg:flex-1 lg:px-4 lg:py-2">
+          <div className="relative flex min-h-0 w-[5.4rem] flex-none flex-col items-center justify-center px-0.5 py-0.5 lg:w-auto lg:flex-1 lg:px-4 lg:py-2">
             <LyonMascot
               state={lyonMood}
               message={lyonSpeech}
               size="md"
-              className="animate-sq-breathe"
+              className="lg:origin-center lg:scale-125"
             />
           </div>
 
