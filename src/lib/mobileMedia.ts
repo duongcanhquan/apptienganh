@@ -62,6 +62,11 @@ function resumeAnyAudioContext(): void {
 export function unlockMediaSync(): void {
   if (typeof window === "undefined") return;
   resumeAnyAudioContext();
+  try {
+    window.speechSynthesis?.getVoices();
+  } catch {
+    /* ignore */
+  }
   unlocked = true;
 }
 

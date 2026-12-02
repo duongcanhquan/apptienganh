@@ -54,10 +54,14 @@ export function stopSpeaking(): void {
     activeAudio = null;
   }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      /* ignore */
+    const synth = window.speechSynthesis;
+    // cancel() on an idle engine makes the next speak() silent on iPhone.
+    if (synth.speaking || synth.pending || synth.paused) {
+      try {
+        synth.cancel();
+      } catch {
+        /* ignore */
+      }
     }
   }
   setTtsSpeaking(false);
@@ -68,10 +72,13 @@ function voiceRank(voice: SpeechSynthesisVoice): number {
   const lang = voice.lang || "";
   let score = 0;
   if (/en[-_]US/i.test(lang)) score += 8;
-  else if (/^en/i.test(lang)) score += 3;
-  if (/google/i.test(name) && /en[-_]US/i.test(lang)) score += 6;
-  if (/samantha|aaron|ava|allison|nicky|alex/i.test(name)) score += 4;
-  if (/compact|novelty|whisper|espeak|android/i.test(name)) score -= 6;
+  else if (/en[-_]GB/i.test(lang)) score += 4;
+  else if (/^en/i.test(lang)) score += 2;
+  if (/google/i.test(name) && /en[-_]US/i.test(lang)) score += 8;
+  if (/aria|jenny|guy|sara|sonia|libby/i.test(name)) score += 6;
+  if (/samantha|aaron|ava|allison|nicky|alex|karen|daniel/i.test(name)) score += 5;
+  if (/compact|novelty|whisper|espeak|zarvox|bad news|bells/i.test(name)) score -= 8;
+  if (voice.localService === false && /google/i.test(name)) score += 1;
   return score;
 }
 
@@ -85,26 +92,67 @@ function pickEnUsVoice(): SpeechSynthesisVoice | null {
 }
 
 /**
- * Browser speech engines warp one long utterance (pitch drifts, speeds up).
- * Speak short phrases instead, and drop quote marks the voice stumbles on.
+ * Make a line safe for every speech engine.
+ * Quotes, blanks, and "p.m." are read aloud as junk on some phones.
  */
-export function speechChunks(text: string): string[] {
-  const clean = text
-    .replace(/[“”"]/g, "")
+export function prepareSpoken(text: string): string {
+  return text
+    .replace(/\ba\.m\./gi, "AM")
+    .replace(/\bp\.m\./gi, "PM")
+    .replace(/(\d{1,2}):00\b/g, "$1")
+    .replace(/(\d{1,2}):(\d{2})/g, "$1 $2")
+    .replace(/[“”«»"]/g, "")
+    .replace(/[‘’]/g, "'")
+    .replace(/[—–]/g, ", ")
+    .replace(/…/g, ", ")
+    .replace(/[_*#|[\]【】]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/**
+ * Browser speech engines warp one long utterance (pitch drifts, speeds up).
+ * Speak short phrases instead. No lookbehind: older Safari throws and then
+ * the whole sentence stays silent.
+ */
+export function speechChunks(text: string): string[] {
+  const clean = prepareSpoken(text);
   if (!clean) return [];
-  const parts = clean.split(/(?<=[,;:])\s+|(?<=[.!?])\s+/);
+  const parts: string[] = [];
+  let buf = "";
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i] ?? "";
+    buf += ch;
+    const endPunct = ch === "." || ch === "!" || ch === "?";
+    const pause = ch === "," || ch === ";";
+    const boundary =
+      pause || (endPunct && (i === clean.length - 1 || /\s/.test(clean[i + 1] ?? "")));
+    if (!boundary) continue;
+    const phrase = buf.trim();
+    if (phrase) parts.push(phrase);
+    buf = "";
+    while (/\s/.test(clean[i + 1] ?? "")) i += 1;
+  }
+  if (buf.trim()) parts.push(buf.trim());
+
   const chunks: string[] = [];
   for (const part of parts) {
     const words = part.split(/\s+/).filter(Boolean);
     if (!words.length) continue;
-    if (words.length <= 8) {
+    if (words.length <= 12) {
       chunks.push(words.join(" "));
       continue;
     }
-    for (let i = 0; i < words.length; i += 8) {
-      chunks.push(words.slice(i, i + 8).join(" "));
+    let i = 0;
+    while (i < words.length) {
+      let end = Math.min(words.length, i + 12);
+      const atTime =
+        end < words.length &&
+        /^\d+$/.test(words[end - 1] ?? "") &&
+        /^\d+$/.test(words[end] ?? "");
+      if (atTime) end += 1;
+      chunks.push(words.slice(i, end).join(" "));
+      i = end;
     }
   }
   return chunks;
@@ -142,20 +190,21 @@ async function speakWithSynthesis(
 
   unlockMediaSync();
   void unlockAllMediaPlayback().catch(() => undefined);
-  await ensureVoicesLoaded();
+  const hasEnglish = () =>
+    window.speechSynthesis.getVoices().some((v) => /^en/i.test(v.lang || ""));
+  window.speechSynthesis.getVoices();
+  // Desktop may still be loading voices. A Vietnamese system voice would
+  // pronounce the English sentence wrongly, so wait briefly for en-US.
+  // Phones must speak inside the tap, so they start immediately.
+  if (!hasEnglish() && !(isLikelyIOS() || isTouchMobile())) {
+    await ensureVoicesLoaded();
+  }
 
   try {
     if (window.speechSynthesis.paused) window.speechSynthesis.resume();
   } catch {
     /* ignore */
   }
-  try {
-    window.speechSynthesis.cancel();
-  } catch {
-    /* ignore */
-  }
-
-  await new Promise((r) => window.setTimeout(r, isLikelyIOS() || isTouchMobile() ? 40 : 20));
 
   await new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
@@ -166,12 +215,25 @@ async function speakWithSynthesis(
     let settled = false;
     let index = 0;
     let gapTimer = 0;
+    let keepAlive = 0;
+    let guardTimer = 0;
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
       if (gapTimer) window.clearTimeout(gapTimer);
+      if (keepAlive) window.clearInterval(keepAlive);
+      if (guardTimer) window.clearTimeout(guardTimer);
       fn();
     };
+    // Chrome pauses the queue after about 15s and never fires onend.
+    keepAlive = window.setInterval(() => {
+      if (settled) return;
+      try {
+        if (window.speechSynthesis.speaking) window.speechSynthesis.resume();
+      } catch {
+        /* ignore */
+      }
+    }, 4000);
 
     const onAbort = () => {
       try {
@@ -194,37 +256,81 @@ async function speakWithSynthesis(
         finish(() => resolve());
         return;
       }
-      const utterance = new SpeechSynthesisUtterance(chunks[index] ?? "");
-      utterance.lang = "en-US";
-      utterance.volume = 1;
-      utterance.rate = speakRate;
-      utterance.pitch = 1;
-      if (voice) utterance.voice = voice;
+      const chunk = chunks[index] ?? "";
       index += 1;
+      const words = chunk.split(/\s+/).filter(Boolean).length;
 
-      let moved = false;
-      const advance = () => {
-        if (moved || settled) return;
-        moved = true;
-        if (index >= chunks.length) {
-          signal?.removeEventListener("abort", onAbort);
-          setTtsSpeaking(false);
-          finish(() => resolve());
-          return;
+      const queue = (isRetry: boolean) => {
+        if (settled) return;
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utterance.lang = "en-US";
+        utterance.volume = 1;
+        utterance.rate = speakRate;
+        utterance.pitch = 1;
+        const chosen = pickEnUsVoice() ?? voice;
+        if (chosen) utterance.voice = chosen;
+
+        let moved = false;
+        let started = false;
+        let retryTimer = 0;
+        let watchdog = 0;
+        const advance = () => {
+          if (moved || settled) return;
+          moved = true;
+          if (retryTimer) window.clearTimeout(retryTimer);
+          if (watchdog) window.clearTimeout(watchdog);
+          if (index >= chunks.length) {
+            signal?.removeEventListener("abort", onAbort);
+            setTtsSpeaking(false);
+            finish(() => resolve());
+            return;
+          }
+          gapTimer = window.setTimeout(speakNext, gapMs);
+        };
+        utterance.onstart = () => {
+          started = true;
+          // A missed onend used to drop the rest of the sentence.
+          watchdog = window.setTimeout(advance, 900 + words * 420);
+        };
+        utterance.onend = advance;
+        utterance.onerror = () => {
+          if (!started && !isRetry) return;
+          advance();
+        };
+
+        setTtsSpeaking(true);
+        try {
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+        } catch {
+          /* ignore */
         }
-        gapTimer = window.setTimeout(speakNext, gapMs);
-      };
-      utterance.onend = advance;
-      utterance.onerror = advance;
+        window.speechSynthesis.speak(utterance);
 
-      setTtsSpeaking(true);
-      window.speechSynthesis.speak(utterance);
+        if (!isRetry) {
+          retryTimer = window.setTimeout(() => {
+            if (started || settled || moved) return;
+            try {
+              window.speechSynthesis.cancel();
+            } catch {
+              /* ignore */
+            }
+            queue(true);
+          }, 280);
+        } else {
+          retryTimer = window.setTimeout(() => {
+            if (!started && !moved) advance();
+          }, 700);
+        }
+      };
+
+      queue(false);
     };
 
     speakNext();
 
     const guardMs = Math.min(28_000, Math.max(2500, wordCount * 520 + chunks.length * gapMs));
-    window.setTimeout(() => {
+    guardTimer = window.setTimeout(() => {
+      if (settled) return;
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -306,7 +412,14 @@ async function playMp3(
     audio.muted = false;
     audio.defaultMuted = false;
     audio.volume = 1;
-    audio.playbackRate = Math.min(1.35, Math.max(0.75, rate));
+    // iPhone/Android time-stretch the MP3 and the word sounds warped.
+    // Those devices play the recorded voice at its natural speed.
+    const naturalRate = isLikelyIOS() || isTouchMobile();
+    try {
+      audio.playbackRate = naturalRate ? 1 : Math.min(1.35, Math.max(0.75, rate));
+    } catch {
+      /* ignore */
+    }
     // Direct CDN URL — keeps play() inside the gesture turn
     audio.src = url;
     setTtsSpeaking(true);
