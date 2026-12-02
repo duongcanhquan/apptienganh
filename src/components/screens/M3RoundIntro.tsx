@@ -15,6 +15,7 @@ import { LyonMascot } from "@/components/LyonMascot";
 import { ScreenShell } from "@/components/ScreenShell";
 import { Button } from "@/components/ui/Button";
 import { useGame } from "@/context/GameContext";
+import { PRACTICE_LOCALES } from "@/lib/practiceLocale";
 import {
   ACT_META,
   LEVEL_OPTIONS,
@@ -55,6 +56,7 @@ export function M3RoundIntro() {
     mode,
     level,
     topic,
+    practiceLocale,
   } = useGame();
 
   const meta = ACT_META[currentRound];
@@ -105,6 +107,8 @@ export function M3RoundIntro() {
             </strong>
           </p>
           <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+            {PRACTICE_LOCALES[practiceLocale].label}
+            {" · "}
             {TOPIC_OPTIONS.find((t) => t.id === topic)?.label ?? topic}
             {" · "}
             {LEVEL_OPTIONS.find((t) => t.id === level)?.label ?? level}

@@ -3,6 +3,10 @@
  */
 
 import { mimeBase, pickSupportedAudioMime } from "@/lib/mediaHardware";
+import {
+  getPracticeLocaleConfig,
+  type PracticeLocaleId,
+} from "@/lib/practiceLocale";
 
 /** Target bitrate for Gemini uploads (~20KB for 5s mono). */
 export const GEMINI_AUDIO_BITRATE = 32_000;
@@ -11,10 +15,15 @@ const PRELOAD_CACHE = new Map<string, HTMLAudioElement>();
 let sharedAudioContext: AudioContext | null = null;
 let performanceModeCache: boolean | null = null;
 
-export function r2AudioUrl(questionId: string): string | null {
+export function r2AudioUrl(
+  questionId: string,
+  locale?: PracticeLocaleId,
+): string | null {
   const base = process.env.NEXT_PUBLIC_R2_BASE_URL?.replace(/\/$/, "");
   if (!base) return null;
-  return `${base}/audio/${questionId}.mp3`;
+  const prefix = getPracticeLocaleConfig(locale).audioPrefix;
+  const folder = prefix ? `audio/${prefix}` : "audio";
+  return `${base}/${folder}/${questionId}.mp3`;
 }
 
 /** Prefetch next question MP3 into browser cache (0ms start when playing). */

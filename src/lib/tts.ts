@@ -10,6 +10,12 @@ import {
   unlockAllMediaPlayback,
   unlockMediaSync,
 } from "@/lib/mobileMedia";
+import {
+  getPracticeLocale,
+  getPracticeLocaleConfig,
+  isCjkLocale,
+  type PracticeLocaleId,
+} from "@/lib/practiceLocale";
 import { r2AudioUrl } from "@/lib/performanceAndHardware";
 import { setTtsSpeaking } from "@/lib/ttsSpeaking";
 
@@ -18,6 +24,7 @@ export type TtsRate = number;
 export type PlaySampleOptions = {
   rate?: TtsRate;
   signal?: AbortSignal;
+  locale?: PracticeLocaleId;
 };
 
 let activeAudio: HTMLAudioElement | null = null;
@@ -67,28 +74,37 @@ export function stopSpeaking(): void {
   setTtsSpeaking(false);
 }
 
-function voiceRank(voice: SpeechSynthesisVoice): number {
+function voiceRank(voice: SpeechSynthesisVoice, locale: PracticeLocaleId): number {
+  const cfg = getPracticeLocaleConfig(locale);
   const name = voice.name || "";
   const lang = voice.lang || "";
   let score = 0;
-  if (/en[-_]US/i.test(lang)) score += 8;
-  else if (/en[-_]GB/i.test(lang)) score += 4;
-  else if (/^en/i.test(lang)) score += 2;
-  if (/google/i.test(name) && /en[-_]US/i.test(lang)) score += 8;
-  if (/aria|jenny|guy|sara|sonia|libby/i.test(name)) score += 6;
-  if (/samantha|aaron|ava|allison|nicky|alex|karen|daniel/i.test(name)) score += 5;
+  if (cfg.voiceLangPrefix.test(lang)) score += 6;
+  if (locale === "en") {
+    if (/en[-_]US/i.test(lang)) score += 8;
+    else if (/en[-_]GB/i.test(lang)) score += 4;
+    if (/google/i.test(name) && /en[-_]US/i.test(lang)) score += 8;
+    if (/aria|jenny|guy|sara|sonia|libby/i.test(name)) score += 6;
+    if (/samantha|aaron|ava|allison|nicky|alex|karen|daniel/i.test(name)) score += 5;
+  } else {
+    if (lang.toLowerCase() === cfg.ttsLang.toLowerCase()) score += 8;
+    if (/google/i.test(name)) score += 4;
+  }
   if (/compact|novelty|whisper|espeak|zarvox|bad news|bells/i.test(name)) score -= 8;
   if (voice.localService === false && /google/i.test(name)) score += 1;
   return score;
 }
 
-function pickEnUsVoice(): SpeechSynthesisVoice | null {
+function pickVoice(locale: PracticeLocaleId = getPracticeLocale()): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return null;
   }
-  const voices = window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang || ""));
+  const cfg = getPracticeLocaleConfig(locale);
+  const voices = window.speechSynthesis
+    .getVoices()
+    .filter((v) => cfg.voiceLangPrefix.test(v.lang || ""));
   if (!voices.length) return null;
-  return [...voices].sort((a, b) => voiceRank(b) - voiceRank(a))[0] ?? null;
+  return [...voices].sort((a, b) => voiceRank(b, locale) - voiceRank(a, locale))[0] ?? null;
 }
 
 /**
@@ -118,6 +134,25 @@ export function prepareSpoken(text: string): string {
 export function speechChunks(text: string): string[] {
   const clean = prepareSpoken(text);
   if (!clean) return [];
+
+  // CJK: split on native punctuation (no lookbehind — older Safari).
+  if (isCjkLocale() || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(clean)) {
+    const parts: string[] = [];
+    let buf = "";
+    for (let i = 0; i < clean.length; i += 1) {
+      const ch = clean[i] ?? "";
+      buf += ch;
+      if (/[。！？!?、，,；;]/.test(ch)) {
+        const phrase = buf.trim();
+        if (phrase) parts.push(phrase);
+        buf = "";
+        while (/\s/.test(clean[i + 1] ?? "")) i += 1;
+      }
+    }
+    if (buf.trim()) parts.push(buf.trim());
+    return parts.length ? parts : [clean];
+  }
+
   const parts: string[] = [];
   let buf = "";
   for (let i = 0; i < clean.length; i += 1) {
@@ -175,14 +210,19 @@ async function speakWithSynthesis(
   text: string,
   rate: number,
   signal?: AbortSignal,
+  locale: PracticeLocaleId = getPracticeLocale(),
 ): Promise<void> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     throw new Error("speechSynthesis is not available");
   }
+  const cfg = getPracticeLocaleConfig(locale);
   const chunks = speechChunks(text);
   if (!chunks.length) return;
 
-  const wordCount = chunks.reduce((n, chunk) => n + chunk.split(/\s+/).length, 0);
+  const wordCount = chunks.reduce((n, chunk) => {
+    if (isCjkLocale(locale)) return n + chunk.replace(/\s+/g, "").length;
+    return n + chunk.split(/\s+/).length;
+  }, 0);
   // A long line at rate < 1 is what makes the sentence sound warped.
   // Keep a natural rate and, when the learner asked to go slower, pause between phrases.
   const speakRate = wordCount >= 6 ? 1 : Math.min(1.1, Math.max(0.85, rate));
@@ -190,13 +230,14 @@ async function speakWithSynthesis(
 
   unlockMediaSync();
   void unlockAllMediaPlayback().catch(() => undefined);
-  const hasEnglish = () =>
-    window.speechSynthesis.getVoices().some((v) => /^en/i.test(v.lang || ""));
+  const hasLocaleVoice = () =>
+    window.speechSynthesis
+      .getVoices()
+      .some((v) => cfg.voiceLangPrefix.test(v.lang || ""));
   window.speechSynthesis.getVoices();
-  // Desktop may still be loading voices. A Vietnamese system voice would
-  // pronounce the English sentence wrongly, so wait briefly for en-US.
+  // Desktop may still be loading voices. Wait briefly for the practice locale.
   // Phones must speak inside the tap, so they start immediately.
-  if (!hasEnglish() && !(isLikelyIOS() || isTouchMobile())) {
+  if (!hasLocaleVoice() && !(isLikelyIOS() || isTouchMobile())) {
     await ensureVoicesLoaded();
   }
 
@@ -246,7 +287,7 @@ async function speakWithSynthesis(
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
-    const voice = pickEnUsVoice();
+    const voice = pickVoice(locale);
 
     const speakNext = () => {
       if (settled) return;
@@ -258,16 +299,18 @@ async function speakWithSynthesis(
       }
       const chunk = chunks[index] ?? "";
       index += 1;
-      const words = chunk.split(/\s+/).filter(Boolean).length;
+      const words = isCjkLocale(locale)
+        ? chunk.replace(/\s+/g, "").length
+        : chunk.split(/\s+/).filter(Boolean).length;
 
       const queue = (isRetry: boolean) => {
         if (settled) return;
         const utterance = new SpeechSynthesisUtterance(chunk);
-        utterance.lang = "en-US";
+        utterance.lang = cfg.ttsLang;
         utterance.volume = 1;
         utterance.rate = speakRate;
         utterance.pitch = 1;
-        const chosen = pickEnUsVoice() ?? voice;
+        const chosen = pickVoice(locale) ?? voice;
         if (chosen) utterance.voice = chosen;
 
         let moved = false;
@@ -444,11 +487,13 @@ export async function playSample(
 ): Promise<"mp3" | "tts"> {
   const rate = options.rate ?? 1;
   const { signal } = options;
+  const locale = options.locale ?? getPracticeLocale();
 
   stopSpeaking();
   unlockMediaSync();
 
-  const url = r2AudioUrl(questionId);
+  // Prefer R2 MP3 (audio/ for EN, audio/{ja|zh|ko}/ for CJK), then TTS.
+  const url = r2AudioUrl(questionId, locale);
   if (url) {
     try {
       await playMp3(url, rate, signal);
@@ -459,7 +504,7 @@ export async function playSample(
     }
   }
 
-  await speakWithSynthesis(text, rate, signal);
+  await speakWithSynthesis(text, rate, signal, locale);
   return "tts";
 }
 
@@ -469,5 +514,10 @@ export async function playText(
 ): Promise<void> {
   stopSpeaking();
   unlockMediaSync();
-  await speakWithSynthesis(text, options.rate ?? 1, options.signal);
+  await speakWithSynthesis(
+    text,
+    options.rate ?? 1,
+    options.signal,
+    options.locale ?? getPracticeLocale(),
+  );
 }

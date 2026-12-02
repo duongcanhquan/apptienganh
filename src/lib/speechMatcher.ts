@@ -1,7 +1,17 @@
 /**
- * Fair English speech matching: normalize contractions, strip punctuation,
- * Word Error Rate / Levenshtein similarity.
+ * Fair speech matching: EN contractions + WER; CJK keeps script and
+ * compares character tokens.
  */
+
+const CJK_CHAR =
+  /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
+
+export function isCjkText(input: string): boolean {
+  const compact = input.replace(/\s+/g, "");
+  if (!compact) return false;
+  const hits = compact.match(new RegExp(CJK_CHAR.source, "g")) ?? [];
+  return hits.length / compact.length >= 0.25;
+}
 
 const CONTRACTIONS: Record<string, string> = {
   "i'm": "i am",
@@ -47,8 +57,17 @@ const CONTRACTIONS: Record<string, string> = {
   "they'd": "they would",
 };
 
-/** Lowercase, strip punctuation, expand common contractions. */
+/** Lowercase, strip punctuation; CJK keeps letters, EN expands contractions. */
 export function normalizeSpeechText(input: string): string {
+  if (isCjkText(input)) {
+    return input
+      .normalize("NFKC")
+      .replace(/[^\p{L}\p{N}\s]/gu, "")
+      .replace(/\s+/g, "")
+      .toLowerCase()
+      .trim();
+  }
+
   let s = input
     .toLowerCase()
     .normalize("NFKD")
@@ -70,6 +89,10 @@ export function normalizeSpeechText(input: string): string {
 }
 
 export function speechTokens(input: string): string[] {
+  if (isCjkText(input)) {
+    const compact = normalizeSpeechText(input);
+    return compact ? [...compact] : [];
+  }
   return normalizeSpeechText(input).split(" ").filter(Boolean);
 }
 
@@ -143,6 +166,12 @@ export function matchesTargetWord(
 ): boolean {
   const want = normalizeSpeechText(expected);
   if (!want) return false;
+  if (isCjkText(expected) || isCjkText(transcript)) {
+    const heard = normalizeSpeechText(transcript);
+    if (!heard) return false;
+    if (heard.includes(want) || want.includes(heard)) return true;
+    return stringSimilarity(heard, want) >= 0.72;
+  }
   const parts = speechTokens(transcript);
   if (parts.includes(want)) return true;
   if (parts.join("") === want.replace(/\s+/g, "")) return true;

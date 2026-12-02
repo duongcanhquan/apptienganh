@@ -12,6 +12,7 @@ import {
   Cpu,
   Flame,
   Gauge,
+  Globe,
   GraduationCap,
   Hash,
   HeartPulse,
@@ -44,6 +45,12 @@ import {
   copyTextToClipboard,
 } from "@/lib/mediaHardware";
 import { unlockAllMediaPlayback } from "@/lib/mobileMedia";
+import {
+  PRACTICE_LOCALE_OPTIONS,
+  PRACTICE_LOCALES,
+  topicAllowedForLocale,
+  type PracticeLocaleId,
+} from "@/lib/practiceLocale";
 import { unlockAudio } from "@/lib/sfx";
 import {
   LEVEL_OPTIONS,
@@ -181,9 +188,11 @@ export function M0Home() {
     showGuide,
     lyonMood,
     lyonSpeech,
+    practiceLocale,
     topic,
     level,
     mode,
+    setPracticeLocale,
     setTopic,
     setLevel,
     setMode,
@@ -427,11 +436,56 @@ export function M0Home() {
           <div className="sq-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto md:space-y-3">
             <div>
               <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
+                <Globe className="h-4 w-4" aria-hidden />
+                0 · Ngôn ngữ luyện nói
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {PRACTICE_LOCALE_OPTIONS.map((id) => {
+                  const cfg = PRACTICE_LOCALES[id];
+                  const active = practiceLocale === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setPracticeLocale(id as PracticeLocaleId)}
+                      className={`sq-ui relative flex min-h-11 flex-col items-center justify-center rounded-2xl px-1.5 py-1.5 text-center ring-1 transition active:scale-[0.98] ${
+                        active
+                          ? "bg-gradient-to-br from-[#1E4FA3] to-[#2563EB] text-white ring-[#1E4FA3] shadow-lg shadow-blue-700/25"
+                          : "bg-[#EFF6FF] text-[#1E3A8A] ring-[#BFDBFE]"
+                      }`}
+                    >
+                      <span className="text-sm font-black tracking-wide">
+                        {cfg.label}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold leading-tight ${
+                          active ? "text-white/85" : "text-[#64748B]"
+                        }`}
+                      >
+                        {cfg.nameVi.replace("Tiếng ", "")}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="sq-ui mt-1 text-[11px] font-semibold text-[#64748B]">
+                Đang luyện: {PRACTICE_LOCALES[practiceLocale].nameVi}
+                {practiceLocale !== "en"
+                  ? " · Mẫu câu/từ theo ngôn ngữ đích (không dùng bank Anh)."
+                  : ""}
+              </p>
+            </div>
+
+            <div>
+              <p className="sq-ui mb-1.5 inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E3A8A]">
                 <Layers className="h-4 w-4" aria-hidden />
                 1 · Lĩnh vực chuyên ngành
               </p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {TOPIC_OPTIONS.map((t) => {
+                {TOPIC_OPTIONS.filter((t) =>
+                  topicAllowedForLocale(practiceLocale, t.id),
+                ).map((t) => {
                   const id = t.id as TopicFilter;
                   const Icon = TOPIC_ICONS[id] ?? Sparkles;
                   const tone = TOPIC_TONE[id];

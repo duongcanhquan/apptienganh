@@ -26,6 +26,7 @@ import {
   spokenMatchPercent,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
+import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playRetry } from "@/lib/sfx";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
@@ -56,6 +57,7 @@ export function T2FillWord({
 }: Props) {
   const {
     powerUps,
+    practiceLocale,
     spendSlowMo,
     spendTip,
     spendSwap,
@@ -64,6 +66,7 @@ export function T2FillWord({
     topic,
     adjustPartnerTrust,
   } = useGame();
+  const speechLang = getPracticeLocaleConfig(practiceLocale).speechLang;
   const [showTip, setShowTip] = useState(false);
   const [revealedHint] = useState(() => {
     const kws = question.keywords?.length
@@ -99,16 +102,13 @@ export function T2FillWord({
           (outcome.passed ? 10 : -4),
       );
       onComplete(outcome);
-      void playText(
-        `${outcome.passed ? "Yes! " : ""}The word is ${answer}. ${fullSentence}`,
-        { rate: 1 },
-      ).catch(() => undefined);
+      void playText(fullSentence || answer, { rate: 1 }).catch(() => undefined);
     },
     [adjustPartnerTrust, answer, fullSentence, onComplete, question.keywords],
   );
 
   const speech = useSpeechRecognition({
-    lang: "en-US",
+    lang: speechLang,
     act: 3,
     onFinal: (result) => {
       const sayingSentence = step === "sentence";

@@ -1,22 +1,25 @@
 # -*- coding: utf-8 -*-
 """
-Generate sample MP3 audio for Speak Quest V4 via edge-tts.
+Generate sample MP3 audio for Speak Quest via edge-tts.
 
-Voice: en-US-AriaNeural
-Input:  src/data/speak-quest-full-bank-v3.json  (fallback: questions.json)
-Output: output_audio/{id}.mp3
+English (default):
+  Input:  src/data/speak-quest-full-bank-v3.json
+  Output: output_audio/{id}.mp3
+  Voice:  en-US-AriaNeural
+  R2 key: audio/{id}.mp3
 
-Speak text by act:
-  Act 1–2: word (or longSentence if present and --prefer-long)
-  Act 3:   answer
-  Act 4:   sampleAnswer or situation
+CJK locales:
+  Input:  src/data/speak-quest-bank-{ja|zh|ko}.json
+  Output: output_audio/{locale}/{id}.mp3
+  Voices: ja-JP-NanamiNeural / zh-CN-XiaoxiaoNeural / ko-KR-SunHiNeural
+  R2 key: audio/{locale}/{id}.mp3
 
 Usage:
   pip install edge-tts
   python scripts/generate_audio.py
-  python scripts/generate_audio.py --acts 1 2
-  python scripts/generate_audio.py --force
-  python scripts/generate_audio.py --ids R1-01 R3-05
+  python scripts/generate_audio.py --locale ja
+  python scripts/generate_audio.py --locale all --concurrency 8
+  python scripts/generate_audio.py --locale zh --acts 1 2 --force
 """
 
 from __future__ import annotations
@@ -34,21 +37,36 @@ except ImportError:
     sys.exit(1)
 
 ROOT = Path(__file__).resolve().parents[1]
-BANK_V3 = ROOT / "src" / "data" / "speak-quest-full-bank-v3.json"
+BANK_EN = ROOT / "src" / "data" / "speak-quest-full-bank-v3.json"
 BANK_LEGACY = ROOT / "src" / "data" / "questions.json"
-OUTPUT_DIR = ROOT / "output_audio"
-VOICE = "en-US-AriaNeural"
+OUTPUT_ROOT = ROOT / "output_audio"
+
+VOICES = {
+    "en": "en-US-AriaNeural",
+    "ja": "ja-JP-NanamiNeural",
+    "zh": "zh-CN-XiaoxiaoNeural",
+    "ko": "ko-KR-SunHiNeural",
+}
+
+BANK_PATHS = {
+    "en": BANK_EN,
+    "ja": ROOT / "src" / "data" / "speak-quest-bank-ja.json",
+    "zh": ROOT / "src" / "data" / "speak-quest-bank-zh.json",
+    "ko": ROOT / "src" / "data" / "speak-quest-bank-ko.json",
+}
 
 
-def load_questions() -> list[dict]:
-    path = BANK_V3 if BANK_V3.exists() else BANK_LEGACY
-    if not path.exists():
-        raise FileNotFoundError(f"Questions file not found: {path}")
+def load_questions(locale: str) -> list[dict]:
+    path = BANK_PATHS.get(locale)
+    if locale == "en" and path and not path.exists():
+        path = BANK_LEGACY
+    if not path or not path.exists():
+        raise FileNotFoundError(f"Questions file not found for locale={locale}")
     data = json.loads(path.read_text(encoding="utf-8"))
     questions = data.get("questions") or []
     if not questions:
         raise ValueError(f"No questions in {path}")
-    print(f"Loaded {len(questions)} questions from {path.name}")
+    print(f"[{locale}] Loaded {len(questions)} questions from {path.name}")
     return questions
 
 
@@ -80,22 +98,26 @@ def speak_text(question: dict, prefer_long: bool = False) -> str | None:
 
 
 async def synthesize(text: str, out_path: Path, voice: str) -> None:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     communicate = edge_tts.Communicate(text, voice)
     await communicate.save(str(out_path))
 
 
-async def generate(
+async def generate_locale(
+    locale: str,
     *,
     force: bool = False,
     ids: set[str] | None = None,
     contains: set[str] | None = None,
     acts: set[int] | None = None,
-    voice: str = VOICE,
+    voice: str | None = None,
     prefer_long: bool = False,
     concurrency: int = 4,
 ) -> None:
-    questions = load_questions()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    questions = load_questions(locale)
+    voice_name = voice or VOICES[locale]
+    out_dir = OUTPUT_ROOT if locale == "en" else OUTPUT_ROOT / locale
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     selected = []
     for q in questions:
@@ -130,15 +152,14 @@ async def generate(
             failed += 1
             print(f"[{qid}] no speakable text", file=sys.stderr)
             return
-        out_path = OUTPUT_DIR / f"{qid}.mp3"
+        out_path = out_dir / f"{qid}.mp3"
         if out_path.exists() and not force:
             skipped += 1
-            print(f"[{qid}] exists, skip")
             return
         async with sem:
             try:
-                print(f"[{qid}] -> {out_path.name}: {text[:80]}")
-                await synthesize(text, out_path, voice)
+                print(f"[{locale}:{qid}] {text[:60]}")
+                await synthesize(text, out_path, voice_name)
                 ok += 1
             except Exception as exc:  # noqa: BLE001
                 failed += 1
@@ -146,14 +167,19 @@ async def generate(
 
     await asyncio.gather(*(one(q) for q in selected))
     print(
-        f"\nDone. generated={ok} skipped={skipped} failed={failed} "
-        f"out={OUTPUT_DIR}"
+        f"[{locale}] Done. generated={ok} skipped={skipped} failed={failed} "
+        f"out={out_dir} voice={voice_name}"
     )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate Speak Quest MP3 samples with edge-tts.",
+    )
+    parser.add_argument(
+        "--locale",
+        default="en",
+        help="en | ja | zh | ko | all",
     )
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--ids", nargs="+")
@@ -163,13 +189,13 @@ def parse_args() -> argparse.Namespace:
         help="Only question ids that include one of these fragments",
     )
     parser.add_argument("--acts", nargs="+", type=int, help="Only acts 1 2 3 4")
-    parser.add_argument("--voice", default=VOICE)
+    parser.add_argument("--voice", default=None, help="Override edge-tts voice")
     parser.add_argument(
         "--prefer-long",
         action="store_true",
         help="Act 1–2: prefer longSentence when present",
     )
-    parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--concurrency", type=int, default=6)
     return parser.parse_args()
 
 
@@ -178,17 +204,27 @@ def main() -> None:
     ids = set(args.ids) if args.ids else None
     contains = set(args.contains) if args.contains else None
     acts = set(args.acts) if args.acts else None
-    asyncio.run(
-        generate(
-            force=args.force,
-            ids=ids,
-            contains=contains,
-            acts=acts,
-            voice=args.voice,
-            prefer_long=args.prefer_long,
-            concurrency=args.concurrency,
-        )
+    locales = (
+        ["en", "ja", "zh", "ko"]
+        if args.locale == "all"
+        else [args.locale]
     )
+    for locale in locales:
+        if locale not in VOICES:
+            print(f"Unknown locale: {locale}", file=sys.stderr)
+            sys.exit(1)
+        asyncio.run(
+            generate_locale(
+                locale,
+                force=args.force,
+                ids=ids,
+                contains=contains,
+                acts=acts,
+                voice=args.voice,
+                prefer_long=args.prefer_long,
+                concurrency=args.concurrency,
+            )
+        )
 
 
 if __name__ == "__main__":

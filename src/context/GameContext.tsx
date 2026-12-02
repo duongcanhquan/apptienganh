@@ -43,6 +43,13 @@ import {
   totalFromRounds,
 } from "@/lib/scoring";
 import { playCorrect, playRetry, playVictory, unlockAudio } from "@/lib/sfx";
+import {
+  getPracticeLocaleConfig,
+  isPracticeLocaleId,
+  loadStoredPracticeLocale,
+  setPracticeLocale as setPracticeLocaleModule,
+  type PracticeLocaleId,
+} from "@/lib/practiceLocale";
 import { stopSpeaking } from "@/lib/tts";
 import type {
   AiSessionReport,
@@ -69,6 +76,7 @@ type InternalState = GameState & {
 const initialState: InternalState = {
   screen: "M0",
   playerLabel: "",
+  practiceLocale: "en",
   topic: "all",
   level: "adaptive",
   mode: "standard",
@@ -116,6 +124,7 @@ function persistFromState(s: InternalState): PersistedSession {
     usedIds: s.usedIds,
     sessionLogs: s.sessionLogs,
     skillScores: s.skillScores,
+    practiceLocale: s.practiceLocale,
     consecutiveCorrect: s.consecutiveCorrect,
     consecutiveWrong: s.consecutiveWrong,
     adaptiveLevel: s.adaptiveLevel,
@@ -146,6 +155,7 @@ function fireFever() {
 type GameContextValue = GameState & {
   picking: boolean;
   goTo: (screen: ScreenId) => void;
+  setPracticeLocale: (locale: PracticeLocaleId) => void;
   setTopic: (topic: TopicFilter) => void;
   setLevel: (level: LevelFilter) => void;
   setMode: (mode: SentenceMode) => void;
@@ -191,31 +201,43 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   useEffect(() => {
+    const storedLocale = loadStoredPracticeLocale();
+    setPracticeLocaleModule(storedLocale);
     const saved = loadSession();
-    if (!saved) return;
     queueMicrotask(() => {
-      setState((prev) => ({
-        ...prev,
-        usedIds: saved.usedIds,
-        sessionLogs: saved.sessionLogs,
-        skillScores: saved.skillScores,
-        topic: saved.topic,
-        level: saved.level,
-        mode: saved.mode,
-        currentScore: saved.totalScore,
-        shields: saved.shields,
-        powerUps: saved.powerUps,
-        comboStreak: saved.comboStreak,
-        adaptiveLevel: saved.adaptiveLevel,
-        consecutiveCorrect: saved.consecutiveCorrect,
-        consecutiveWrong: saved.consecutiveWrong,
-        feverMode: saved.comboStreak >= 3,
-        boons: saved.boons ?? emptyBoons(),
-        partnerTrust: saved.partnerTrust ?? 55,
-        intonationSamples: saved.intonationSamples ?? [],
-        verificationId: saved.verificationId || "",
-        classroomSeed: saved.classroomSeed || "",
-      }));
+      setState((prev) => {
+        const fromSession =
+          saved && isPracticeLocaleId(saved.practiceLocale)
+            ? saved.practiceLocale
+            : storedLocale;
+        setPracticeLocaleModule(fromSession);
+        if (!saved) {
+          return { ...prev, practiceLocale: fromSession };
+        }
+        return {
+          ...prev,
+          practiceLocale: fromSession,
+          usedIds: saved.usedIds,
+          sessionLogs: saved.sessionLogs,
+          skillScores: saved.skillScores,
+          topic: saved.topic,
+          level: saved.level,
+          mode: saved.mode,
+          currentScore: saved.totalScore,
+          shields: saved.shields,
+          powerUps: saved.powerUps,
+          comboStreak: saved.comboStreak,
+          adaptiveLevel: saved.adaptiveLevel,
+          consecutiveCorrect: saved.consecutiveCorrect,
+          consecutiveWrong: saved.consecutiveWrong,
+          feverMode: saved.comboStreak >= 3,
+          boons: saved.boons ?? emptyBoons(),
+          partnerTrust: saved.partnerTrust ?? 55,
+          intonationSamples: saved.intonationSamples ?? [],
+          verificationId: saved.verificationId || "",
+          classroomSeed: saved.classroomSeed || "",
+        };
+      });
     });
   }, []);
 
@@ -226,6 +248,28 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const goTo = useCallback((screen: ScreenId) => {
     setState((prev) => ({ ...prev, screen }));
+  }, []);
+
+  const setPracticeLocale = useCallback((locale: PracticeLocaleId) => {
+    setPracticeLocaleModule(locale);
+    const cfg = getPracticeLocaleConfig(locale);
+    setState((prev) => {
+      const topicOk =
+        locale === "en" ||
+        prev.topic === "all" ||
+        ["general", "campus", "hospitality", "office", "tech"].includes(
+          prev.topic,
+        );
+      return {
+        ...prev,
+        practiceLocale: locale,
+        topic: topicOk ? prev.topic : "all",
+        // Avoid EN question ids blocking CJK draws after a switch.
+        usedIds: [],
+        lyonSpeech: `Đã chuyển sang luyện ${cfg.nameVi}. Chọn lĩnh vực rồi vào trận nhé!`,
+        lyonMood: "happy",
+      };
+    });
   }, []);
 
   const setTopic = useCallback((topic: TopicFilter) => {
@@ -306,7 +350,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (prev.screen === "M4" || prev.screen === "M5") {
         return { ...prev, showHomeConfirm: true };
       }
-      return { ...initialState, usedIds: prev.usedIds, sessionLogs: prev.sessionLogs, skillScores: prev.skillScores, currentScore: prev.currentScore, topic: prev.topic, level: prev.level, mode: prev.mode, adaptiveLevel: prev.adaptiveLevel, powerUps: prev.powerUps, shields: prev.shields, comboStreak: prev.comboStreak };
+      return {
+        ...initialState,
+        practiceLocale: prev.practiceLocale,
+        usedIds: prev.usedIds,
+        sessionLogs: prev.sessionLogs,
+        skillScores: prev.skillScores,
+        currentScore: prev.currentScore,
+        topic: prev.topic,
+        level: prev.level,
+        mode: prev.mode,
+        adaptiveLevel: prev.adaptiveLevel,
+        powerUps: prev.powerUps,
+        shields: prev.shields,
+        comboStreak: prev.comboStreak,
+      };
     });
   }, []);
 
@@ -737,6 +795,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const playAgain = useCallback(() => {
     setState((prev) => ({
       ...initialState,
+      practiceLocale: prev.practiceLocale,
       usedIds: prev.usedIds,
       sessionLogs: prev.sessionLogs,
       skillScores: prev.skillScores,
@@ -762,8 +821,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const newSession = useCallback(() => {
     clearSession();
+    const locale = loadStoredPracticeLocale();
+    setPracticeLocaleModule(locale);
     setState({
       ...initialState,
+      practiceLocale: locale,
       lyonSpeech: "Phiên mới tinh! Lyon lắc cặp, câu cũ biến mất.",
     });
   }, []);
@@ -850,6 +912,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       ...publicState,
       picking: state.picking,
       goTo,
+      setPracticeLocale,
       setTopic,
       setLevel,
       setMode,
@@ -887,6 +950,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [
     state,
     goTo,
+    setPracticeLocale,
     setTopic,
     setLevel,
     setMode,

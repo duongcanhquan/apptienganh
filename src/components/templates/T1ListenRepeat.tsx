@@ -28,6 +28,7 @@ import { extractWrongWords } from "@/lib/sessionEngine";
 import { playRetry } from "@/lib/sfx";
 import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
 import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
+import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
 
@@ -55,6 +56,7 @@ export function T1ListenRepeat({
 }: Props) {
   const {
     mode,
+    practiceLocale,
     powerUps,
     spendSlowMo,
     spendTip,
@@ -63,6 +65,7 @@ export function T1ListenRepeat({
     pushIntonation,
     enrichLastResult,
   } = useGame();
+  const speechLang = getPracticeLocaleConfig(practiceLocale).speechLang;
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [showTip, setShowTip] = useState(false);
@@ -236,7 +239,7 @@ export function T1ListenRepeat({
   );
 
   const speech = useSpeechRecognition({
-    lang: "en-US",
+    lang: speechLang,
     act: question.act,
     onFinal: (result) => {
       const outcome = scoreRound1or2({

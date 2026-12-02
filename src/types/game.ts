@@ -1,4 +1,7 @@
 import type { MicroBadgeId } from "@/lib/microBadges";
+import type { PracticeLocaleId } from "@/lib/practiceLocale";
+
+export type { PracticeLocaleId };
 
 export type ScreenId = "M0" | "M3" | "M4" | "M5" | "M6" | "M7";
 
@@ -173,6 +176,8 @@ export interface ActiveBoonsState {
 export interface GameState {
   screen: ScreenId;
   playerLabel: string;
+  /** Practice-target language (EN / JA / ZH / KO). */
+  practiceLocale: PracticeLocaleId;
   topic: TopicFilter;
   level: LevelFilter;
   mode: SentenceMode;

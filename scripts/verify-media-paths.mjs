@@ -12,25 +12,57 @@ if (!base) {
   console.error("FAIL: NEXT_PUBLIC_R2_BASE_URL missing in .env.local");
   process.exit(1);
 }
+const rootUrl = base.replace(/\/$/, "");
 
-const ids = ["R1-01", "R2-01", "R3-01", "R4-01"];
+const checksHttp = [
+  ["EN", "audio/R1-01.mp3"],
+  ["EN", "audio/R2-01.mp3"],
+  ["EN", "audio/R3-01.mp3"],
+  ["EN", "audio/R4-01.mp3"],
+  // CJK layout (may 404 until upload workflow finishes)
+  ["JA", "audio/ja/JA-R1-GEN-E01.mp3"],
+  ["ZH", "audio/zh/ZH-R1-GEN-E01.mp3"],
+  ["KO", "audio/ko/KO-R1-GEN-E01.mp3"],
+];
+
 let ok = 0;
-for (const id of ids) {
-  const url = `${base.replace(/\/$/, "")}/audio/${id}.mp3`;
+let cjkReady = 0;
+for (const [label, path] of checksHttp) {
+  const url = `${rootUrl}/${path}`;
   const res = await fetch(url, { method: "HEAD" });
   const pass = res.ok;
-  console.log(`${pass ? "OK" : "FAIL"} ${id} → ${res.status} ${url}`);
-  if (pass) ok += 1;
+  console.log(`${pass ? "OK" : "MISS"} ${label} → ${res.status} ${url}`);
+  if (pass) {
+    ok += 1;
+    if (label !== "EN") cjkReady += 1;
+  }
 }
 
-const mascot = `${base.replace(/\/$/, "")}/mascot/lyon-idle.png`;
+const mascot = `${rootUrl}/mascot/lyon-idle.png`;
 const mRes = await fetch(mascot, { method: "HEAD" });
 console.log(`${mRes.ok ? "OK" : "FAIL"} mascot idle → ${mRes.status}`);
 
-// Heuristic checks on source (no DOM)
+const hardwareSrc = readFileSync(
+  resolve(root, "src/lib/performanceAndHardware.ts"),
+  "utf8",
+);
+const localeSrc = readFileSync(resolve(root, "src/lib/practiceLocale.ts"), "utf8");
 const mobileSrc = readFileSync(resolve(root, "src/lib/mobileMedia.ts"), "utf8");
 const ttsSrc = readFileSync(resolve(root, "src/lib/tts.ts"), "utf8");
-const checks = [
+
+const sourceChecks = [
+  [
+    "r2AudioUrl uses audio/{locale}/ for CJK",
+    hardwareSrc.includes("audio/${prefix}") ||
+      hardwareSrc.includes("`audio/${prefix}`") ||
+      /folder = prefix \? `audio\/\$\{prefix\}`/.test(hardwareSrc),
+  ],
+  [
+    "practiceLocale audioPrefix ja/zh/ko",
+    localeSrc.includes('audioPrefix: "ja"') &&
+      localeSrc.includes('audioPrefix: "zh"') &&
+      localeSrc.includes('audioPrefix: "ko"'),
+  ],
   [
     "no maxTouchPoints-only mobile detect",
     !/maxTouchPoints\s*\?\?\s*0\)\s*>\s*1/.test(mobileSrc),
@@ -42,13 +74,23 @@ const checks = [
   ["tts has no pause-before-speak", !/speechSynthesis\.pause\(\)/.test(ttsSrc)],
   ["tts playMp3 omits crossOrigin", !/crossOrigin\s*=/.test(ttsSrc)],
 ];
-for (const [label, pass] of checks) {
+
+let sourceOk = true;
+for (const [label, pass] of sourceChecks) {
   console.log(`${pass ? "OK" : "FAIL"} ${label}`);
-  if (!pass) ok = -999;
+  if (!pass) sourceOk = false;
 }
 
-if (ok < ids.length || !mRes.ok) {
-  console.error("\nMedia path verification FAILED");
+const enOk = ok >= 4 && mRes.ok;
+if (!enOk || !sourceOk) {
+  console.error("\nMedia path verification FAILED (English/CDN layout)");
   process.exit(1);
 }
-console.log("\nMedia path verification PASSED");
+console.log(
+  `\nMedia path verification PASSED (EN CDN OK; CJK uploaded ${cjkReady}/3 sample keys)`,
+);
+if (cjkReady < 3) {
+  console.log(
+    "Note: CJK MP3s not on R2 yet — run generate_audio + upload_r2 or GitHub workflow.",
+  );
+}

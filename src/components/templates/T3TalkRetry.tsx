@@ -16,6 +16,7 @@ import {
   scoreSpokenAttempt,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
+import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playRetry } from "@/lib/sfx";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion, LyonMood } from "@/types/game";
@@ -76,6 +77,7 @@ export function T3TalkRetry({
 }: Props) {
   const {
     powerUps,
+    practiceLocale,
     spendSlowMo,
     spendTip,
     spendSwap,
@@ -83,6 +85,7 @@ export function T3TalkRetry({
     partnerTrust,
     topic,
   } = useGame();
+  const speechLang = getPracticeLocaleConfig(practiceLocale).speechLang;
   const [step, setStep] = useState<Step>(1);
   const [busy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -297,7 +300,7 @@ export function T3TalkRetry({
   );
 
   const speech = useSpeechRecognition({
-    lang: "en-US",
+    lang: speechLang,
     act: 4,
     onFinal: (result) => {
       if (step === 1) {

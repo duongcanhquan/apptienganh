@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - "src/data/speak-quest-full-bank-v3.json"
+      - "src/data/speak-quest-bank-ja.json"
+      - "src/data/speak-quest-bank-zh.json"
+      - "src/data/speak-quest-bank-ko.json"
       - "scripts/generate_audio.py"
       - "scripts/upload_r2.py"
       - "scripts/make_mascots.py"
@@ -26,8 +29,14 @@ jobs:
       - name: Generate mascots
         run: python scripts/make_mascots.py
 
-      - name: Generate MP3 (all acts)
-        run: python scripts/generate_audio.py --concurrency 8
+      - name: Generate EN MP3
+        run: python scripts/generate_audio.py --locale en --concurrency 8
+
+      - name: Generate JA / ZH / KO MP3
+        run: |
+          python scripts/generate_audio.py --locale ja --concurrency 8
+          python scripts/generate_audio.py --locale zh --concurrency 8
+          python scripts/generate_audio.py --locale ko --concurrency 8
 
       - name: Upload to R2
         env:
@@ -41,4 +50,4 @@ jobs:
             exit 1
           fi
           export R2_BUCKET="${R2_BUCKET:-speak-quest}"
-          python scripts/upload_r2.py
+          python scripts/upload_r2.py --locales en ja zh ko

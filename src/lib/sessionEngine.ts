@@ -1,5 +1,13 @@
-import bankData from "@/data/speak-quest-full-bank-v3.json";
+import bankDataEn from "@/data/speak-quest-full-bank-v3.json";
+import bankDataJa from "@/data/speak-quest-bank-ja.json";
+import bankDataZh from "@/data/speak-quest-bank-zh.json";
+import bankDataKo from "@/data/speak-quest-bank-ko.json";
 import { emptyBoons, type ActiveBoons, type BoonId } from "@/lib/boons";
+import {
+  getPracticeLocale,
+  isCjkLocale,
+  type PracticeLocaleId,
+} from "@/lib/practiceLocale";
 import {
   classroomActSeed,
   normalizeClassroomSeed,
@@ -21,6 +29,15 @@ import { ACT_META } from "@/types/game";
 const STORAGE_KEY = "speak-quest-v40-session";
 export const DRAW_PER_ACT = 4;
 
+type BankFile = { questions: BankQuestion[] };
+
+const BANKS: Record<PracticeLocaleId, BankFile> = {
+  en: bankDataEn as BankFile,
+  ja: bankDataJa as BankFile,
+  zh: bankDataZh as BankFile,
+  ko: bankDataKo as BankFile,
+};
+
 export type PersistedSession = {
   usedIds: string[];
   sessionLogs: SessionLog[];
@@ -40,6 +57,7 @@ export type PersistedSession = {
   intonationSamples: number[];
   verificationId: string;
   classroomSeed: string;
+  practiceLocale?: PracticeLocaleId;
 };
 
 export type { BoonId, ActiveBoons };
@@ -107,8 +125,10 @@ export function clearSession(): void {
   }
 }
 
-export function allBankQuestions(): BankQuestion[] {
-  return bankData.questions as BankQuestion[];
+export function allBankQuestions(
+  locale: PracticeLocaleId = getPracticeLocale(),
+): BankQuestion[] {
+  return (BANKS[locale] ?? BANKS.en).questions;
 }
 
 export function skillForAct(act: ActNumber): SkillAxis {
@@ -129,7 +149,13 @@ function fisherYatesShuffle<T>(items: T[], seed?: number): T[] {
 
 function wordCount(text: string | null | undefined): number {
   if (!text) return 0;
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  const t = text.trim();
+  if (!t) return 0;
+  // CJK lines rarely use spaces — count characters so long-shadowing still works.
+  if (isCjkLocale() || /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t)) {
+    return t.replace(/\s+/g, "").length;
+  }
+  return t.split(/\s+/).filter(Boolean).length;
 }
 
 function isComplexBlank(q: BankQuestion): boolean {
