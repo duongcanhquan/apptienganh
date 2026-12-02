@@ -51,3 +51,6 @@ _bank_tables.txt
 next-env.d.ts
 
 .vercel
+
+# skill script caches
+__pycache__/
