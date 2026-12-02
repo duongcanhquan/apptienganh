@@ -106,6 +106,71 @@ export function playRetry(): void {
   });
 }
 
+/** Warm “almost” chime — close but no celebration. */
+export function playNearMiss(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  tone(ctx, {
+    frequency: 523.25,
+    start: t,
+    duration: 0.14,
+    type: "triangle",
+    gain: 0.11,
+  });
+  tone(ctx, {
+    frequency: 659.25,
+    start: t + 0.1,
+    duration: 0.16,
+    type: "sine",
+    gain: 0.09,
+    slideTo: 580,
+  });
+}
+
+/** Soft encourage blip when Lyon coaches a miss. */
+export function playEncourage(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  tone(ctx, {
+    frequency: 392,
+    start: t,
+    duration: 0.12,
+    type: "sine",
+    gain: 0.1,
+  });
+  tone(ctx, {
+    frequency: 494,
+    start: t + 0.11,
+    duration: 0.18,
+    type: "triangle",
+    gain: 0.08,
+  });
+}
+
+/** Bigger sparkle for a clean pass (used with confetti). */
+export function playCelebrate(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  playCorrect();
+  tone(ctx, {
+    frequency: 1046.5,
+    start: t + 0.18,
+    duration: 0.2,
+    type: "sine",
+    gain: 0.07,
+  });
+  tone(ctx, {
+    frequency: 1318.5,
+    start: t + 0.28,
+    duration: 0.24,
+    type: "triangle",
+    gain: 0.05,
+  });
+}
+
 /** Short victory jingle for M6 (round complete) and M7 (summary). */
 export function playVictory(): void {
   const ctx = getCtx();

@@ -20,12 +20,15 @@ import { MicRecorder } from "@/lib/micRecorder";
 import { stopMediaStream } from "@/lib/performanceAndHardware";
 import { evaluateAudioClip } from "@/lib/recordAudio";
 import {
+  manualFail,
+  manualPass,
   scoreRound1or2,
   scoreShadowing,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { extractWrongWords } from "@/lib/sessionEngine";
-import { playRetry } from "@/lib/sfx";
+import { playEncourage, playNearMiss, playRetry } from "@/lib/sfx";
+import { ManualGradeBar } from "@/components/ManualGradeBar";
 import { shouldOfferChunkPractice } from "@/lib/thoughtChunks";
 import { shouldAvoidParallelMicCapture } from "@/lib/mobileMedia";
 import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
@@ -113,7 +116,9 @@ export function T1ListenRepeat({
       };
 
       if (nextAction === "retry") {
-        playRetry();
+        if (withWrong.matchQuality === "near_miss") playNearMiss();
+        else if (withWrong.matchQuality === "uncertain") playEncourage();
+        else playRetry();
         setStatus(withWrong.feedback);
         onAttemptChange(attempt < 3 ? ((attempt + 1) as 1 | 2 | 3) : 3);
         const rate = slowRef.current || isRound2 ? 0.65 : 0.85;
@@ -169,6 +174,7 @@ export function T1ListenRepeat({
             expectedText: speakTarget,
             act: 2,
             word,
+            locale: practiceLocale,
           });
           if (!audio?.listened) {
             enrichLastResult({ audioEnriching: false });
@@ -201,6 +207,7 @@ export function T1ListenRepeat({
         expectedText: speakTarget,
         act: 2,
         word,
+        locale: practiceLocale,
       });
       if (audio?.listened) {
         pushIntonation(audio.intonationScore);
@@ -234,6 +241,7 @@ export function T1ListenRepeat({
       finish,
       isRound2,
       onAttemptChange,
+      practiceLocale,
       pushIntonation,
       speakTarget,
       word,
@@ -658,6 +666,31 @@ export function T1ListenRepeat({
           finishingRef.current = false;
           void playText(speakTarget, { rate: 0.65, locale: practiceLocale });
         }}
+      />
+
+      <ManualGradeBar
+        emphasize={speech.forceManual}
+        disabled={busy}
+        onPass={() =>
+          void finish(
+            manualPass({
+              question,
+              attempt,
+              heardText: speech.heardText,
+            }),
+            "complete",
+          )
+        }
+        onFail={() =>
+          void finish(
+            manualFail({
+              question,
+              attempt,
+              heardText: speech.heardText,
+            }),
+            attempt >= 3 ? "complete" : "retry",
+          )
+        }
       />
     </div>
   );

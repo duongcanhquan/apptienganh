@@ -141,6 +141,12 @@ export interface QuestionResult {
   fluencyWpm?: number;
   /** 0–100, độ khớp lời nói với câu mẫu. */
   matchPercent?: number;
+  /** ASR confidence 0–1 when the browser reports it. */
+  asrConfidence?: number;
+  /** Chất lượng khớp — điều khiển confetti / Lyon / SFX. */
+  matchQuality?: "correct" | "near_miss" | "uncertain" | "wrong";
+  /** Genuine pass (not just score > 0). */
+  passed?: boolean;
   expressionLadder?: ExpressionLadder;
 }
 

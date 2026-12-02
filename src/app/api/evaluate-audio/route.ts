@@ -7,6 +7,7 @@ export type EvaluateAudioRequest = {
   expectedText: string;
   act?: number;
   word?: string | null;
+  locale?: string;
 };
 
 export type EvaluateAudioResponse = {
@@ -64,12 +65,23 @@ export async function POST(req: Request) {
     );
   }
 
+  const locale = String(body.locale ?? "en").toLowerCase();
+  const langName =
+    locale === "ja"
+      ? "Japanese"
+      : locale === "zh"
+        ? "Chinese (Mandarin)"
+        : locale === "ko"
+          ? "Korean"
+          : "English";
+
   const payload: EvaluateAudioRequest = {
     audioBase64,
     mimeType,
     expectedText,
     act: body.act,
     word: body.word ?? null,
+    locale,
   };
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -78,19 +90,20 @@ export async function POST(req: Request) {
   }
 
   try {
-    const prompt = `You are Lyon, a strict but fair English pronunciation coach for Vietnamese college students (Speak Quest Real-world Assessment).
-Listen to the student's audio clip. Compare with the expected text.
+    const prompt = `You are Lyon, a strict but fair ${langName} pronunciation coach for Vietnamese college students (Speak Quest Real-world Assessment).
+Listen to the student's audio clip. Compare with the expected text in ${langName}.
 
 Expected text: ${expectedText}
 Focus word (if any): ${body.word || "(sentence)"}
 Act/chapter: ${body.act ?? "?"}
+Locale: ${locale}
 
 Return ONLY JSON with:
-- actualHeard: what you actually heard (English)
-- pronunciationErrors: array of specific errors in Vietnamese or bilingual, e.g. "Nuốt âm cuối /t/ ở từ 'report'", "Nhấn sai trọng âm 'environment'"
+- actualHeard: what you actually heard (in the practice language)
+- pronunciationErrors: array of specific errors in Vietnamese (or bilingual), concrete about sounds/tones/stress
 - intonationScore: 0-100
-- fluencyWpm: estimated words per minute
-- improvedSentence: improved natural version of what they should say
+- fluencyWpm: estimated speaking rate (words/min for EN, or characters/min estimate for CJK)
+- improvedSentence: improved natural version of what they should say (same language)
 - feedbackVi: sharp practical coaching note in Vietnamese (1-2 sentences)
 - criticalError: true if a major pronunciation issue requires HOLD IT / retry before continuing
 

@@ -49,8 +49,13 @@ export function M4Question() {
 
   const handleComplete = useCallback(
     (outcome: ScoreOutcome) => {
+      const quality = outcome.matchQuality;
       setLyon(
-        outcome.score > 0 ? "happy" : "encourage",
+        outcome.passed
+          ? "celebrate"
+          : quality === "uncertain"
+            ? "thinking"
+            : "encourage",
         outcome.feedback,
       );
       submitQuestionResult({
@@ -73,6 +78,9 @@ export function M4Question() {
         intonationScore: outcome.intonationScore,
         fluencyWpm: outcome.fluencyWpm,
         matchPercent: outcome.matchPercent,
+        asrConfidence: outcome.asrConfidence,
+        matchQuality: outcome.matchQuality,
+        passed: outcome.passed,
         expressionLadder: outcome.expressionLadder,
       });
     },
@@ -81,7 +89,11 @@ export function M4Question() {
 
   const handleListening = useCallback(
     (isListening: boolean) => {
-      if (isListening) setLyon("listening", "Suỵt… Lyon đang vểnh tai nghe bạn nè.");
+      if (isListening) {
+        setLyon("listening", "Suỵt… Lyon đang vểnh tai nghe bạn nè.");
+      } else {
+        setLyon("idle", "Nhìn câu mẫu, hít sâu, rồi bấm mic khi sẵn sàng.");
+      }
     },
     [setLyon],
   );

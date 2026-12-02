@@ -6,6 +6,8 @@ export type EvaluateR4Request = {
   hints: string[];
   sampleAnswer: string;
   userTranscript: string;
+  /** Practice locale: en | ja | zh | ko */
+  locale?: string;
 };
 
 export type ExpressionLadder = {
@@ -143,6 +145,7 @@ export async function POST(req: Request) {
     hints,
     sampleAnswer,
     userTranscript,
+    locale: String(body.locale ?? "en"),
   };
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -151,8 +154,18 @@ export async function POST(req: Request) {
   }
 
   try {
-    const prompt = `You are Lyon, a friendly English speaking coach for Vietnamese college students.
+    const locale = String(body.locale ?? "en").toLowerCase();
+  const langName =
+    locale === "ja"
+      ? "Japanese"
+      : locale === "zh"
+        ? "Chinese (Mandarin)"
+        : locale === "ko"
+          ? "Korean"
+          : "English";
+  const prompt = `You are Lyon, a friendly ${langName} speaking coach for Vietnamese college students.
 Score the student's spoken answer for Round 4 of Speak Quest (Expression Ladder — 3 tiers).
+The student is practicing ${langName}. Judge grammar/wording in that language.
 
 Question: ${question}
 Hint keywords (student should use at least one): ${hints.join(", ") || "(none)"}
@@ -160,17 +173,17 @@ Sample answer (for reference only): ${sampleAnswer}
 Student transcript: ${userTranscript}
 
 Rubric for step1Score (integer 0–25):
-- Award points for: sentence length >= 6 words, using at least 1 hint keyword, staying on topic.
-- Be fair to ESL learners; minor grammar mistakes are OK if meaning is clear.
+- Award points for: a complete utterance (EN: >= 6 words; CJK: roughly >= 8 characters), using at least 1 hint keyword, staying on topic.
+- Be fair to learners; minor mistakes are OK if meaning is clear.
 
-Also return a 3-tier Expression Ladder:
-- userSaid: the student's original idea; mark up to 2 weak words by wrapping them in 【】 (fullwidth brackets), e.g. "I 【go】 to school yesterday".
-- grammarFixed: correct basic grammar while keeping the student's meaning (one complete sentence).
-- nativeProVersion: a polished professional / native-style upgrade of the same idea (one complete sentence).
+Also return a 3-tier Expression Ladder IN ${langName} (except nativeWhy):
+- userSaid: the student's original idea; mark up to 2 weak words/phrases with 【】.
+- grammarFixed: correct basic grammar while keeping the student's meaning (one complete sentence in ${langName}).
+- nativeProVersion: a polished professional / native-style upgrade (one complete sentence in ${langName}).
 - nativeWhy: one short Vietnamese sentence explaining why nativeProVersion sounds better.
 - weakWords: up to 2 weak words from the transcript (plain words, no brackets).
 - correctedSentence: same as grammarFixed (compat).
-- lyonFeedback: one short friendly English coaching sentence.
+- lyonFeedback: one short friendly coaching sentence in Vietnamese.
 
 Return ONLY JSON with keys: step1Score, weakWords, correctedSentence, lyonFeedback, userSaid, grammarFixed, nativeProVersion, nativeWhy.`;
 

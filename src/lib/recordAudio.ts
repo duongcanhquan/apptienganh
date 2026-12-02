@@ -150,6 +150,7 @@ export async function evaluateAudioClip(params: {
   expectedText: string;
   act: number;
   word?: string | null;
+  locale?: string;
 }): Promise<AudioEvalResult | null> {
   try {
     const res = await fetch("/api/evaluate-audio", {

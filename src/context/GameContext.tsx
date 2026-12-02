@@ -42,7 +42,19 @@ import {
   starsFromRatio,
   totalFromRounds,
 } from "@/lib/scoring";
-import { playCorrect, playRetry, playVictory, unlockAudio } from "@/lib/sfx";
+import {
+  playCelebrate,
+  playEncourage,
+  playNearMiss,
+  playRetry,
+  playVictory,
+  unlockAudio,
+} from "@/lib/sfx";
+import {
+  AUTO_PASS_PERCENT,
+  matchQuality as gradeMatchQuality,
+  type MatchQuality,
+} from "@/lib/roundScoring";
 import {
   getPracticeLocaleConfig,
   isPracticeLocaleId,
@@ -254,16 +266,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setPracticeLocaleModule(locale);
     const cfg = getPracticeLocaleConfig(locale);
     setState((prev) => {
-      const topicOk =
-        locale === "en" ||
-        prev.topic === "all" ||
-        ["general", "campus", "hospitality", "office", "tech"].includes(
-          prev.topic,
-        );
       return {
         ...prev,
         practiceLocale: locale,
-        topic: topicOk ? prev.topic : "all",
+        // Full topic catalog is available for every locale (CJK parity).
         // Avoid EN question ids blocking CJK draws after a switch.
         usedIds: [],
         lyonSpeech: `Đã chuyển sang luyện ${cfg.nameVi}. Chọn lĩnh vực rồi vào trận nhé!`,
@@ -494,7 +500,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
           ambitionUsed = true;
         }
 
-        let passed = score > 0;
+        const matchPercent =
+          result.matchPercent ??
+          (result.maxScore > 0
+            ? Math.round((result.score / result.maxScore) * 100)
+            : 0);
+        const quality: MatchQuality =
+          result.matchQuality ??
+          gradeMatchQuality(matchPercent, result.asrConfidence ?? 0);
+        const genuinePass =
+          result.passed === true ||
+          (result.passed !== false &&
+            quality === "correct" &&
+            matchPercent >= AUTO_PASS_PERCENT);
+
+        let passed = genuinePass;
         let shields = prev.shields;
         let shieldSaved = false;
         let steelUsed = false;
@@ -508,12 +528,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
           shieldSaved = true;
           passed = true;
         }
-        const nextCombo =
-          score > 0 || shieldSaved
-            ? prev.comboStreak + (score > 0 ? 1 : 0)
+        // Combo only advances on a real pass — not pity/near-miss points.
+        const nextCombo = genuinePass
+          ? prev.comboStreak + 1
+          : shieldSaved
+            ? prev.comboStreak
             : 0;
         const feverMode = nextCombo >= 3;
-        if (feverMode && prev.comboStreak < 3) fireFever();
+        if (feverMode && prev.comboStreak < 3 && genuinePass) fireFever();
 
         const scoreMax = ambitionUsed ? result.maxScore * 2 : result.maxScore;
         const comboRoom = Math.max(0, scoreMax - Math.min(score, scoreMax));
@@ -537,7 +559,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           score: finalScore,
           maxScore: scoreMax,
           wrongWords,
-          passed: finalScore > 0,
+          passed: genuinePass || shieldSaved,
         };
 
         const sessionPatch = applyLogToSession(persistFromState(prev), log);
@@ -559,9 +581,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
           comboBonus,
           comboCount: nextCombo,
           wrongWords,
-          stars: starsFromRatio(
-            finalScore / Math.max(scoreMax, 1),
-          ),
+          matchPercent,
+          matchQuality: quality,
+          passed: genuinePass,
+          stars: genuinePass
+            ? starsFromRatio(finalScore / Math.max(scoreMax, 1))
+            : quality === "near_miss"
+              ? 1
+              : 0,
           feedback,
         };
 
@@ -569,7 +596,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
           (r) => r.questionId !== full.questionId,
         );
 
-        if (full.score > 0) playCorrect();
+        if (genuinePass) playCelebrate();
+        else if (quality === "near_miss") playNearMiss();
+        else if (quality === "uncertain") playEncourage();
         else playRetry();
 
         const badgeIds = detectMicroBadges({
@@ -582,6 +611,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
         });
         const newBadges = badgeIds.filter((id) => !prev.earnedBadges.includes(id));
         const pendingBadge: MicroBadgeId | null = newBadges[0] ?? null;
+
+        const lyonMood = feverMode
+          ? "fever"
+          : genuinePass
+            ? "celebrate"
+            : quality === "uncertain"
+              ? "thinking"
+              : "encourage";
 
         return {
           ...prev,
@@ -602,11 +639,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
           currentScore: sessionPatch.totalScore,
           earnedBadges: [...prev.earnedBadges, ...newBadges],
           pendingBadge,
-          lyonMood: feverMode
-            ? "fever"
-            : full.score > 0
-              ? "happy"
-              : "encourage",
+          lyonMood,
           lyonSpeech: full.feedback,
         };
       });

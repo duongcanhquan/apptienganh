@@ -21,15 +21,18 @@ import {
   getAnswerIpa,
 } from "@/lib/pronunciation";
 import {
+  AUTO_PASS_PERCENT,
+  manualFail,
+  manualPass,
   scoreFromPercent,
   scoreSpokenAttempt,
-  spokenMatchPercent,
   type ScoreOutcome,
 } from "@/lib/roundScoring";
 import { getPracticeLocaleConfig } from "@/lib/practiceLocale";
 import { playRetry } from "@/lib/sfx";
 import { playSample, playText, stopSpeaking } from "@/lib/tts";
 import type { BankQuestion } from "@/types/game";
+import { ManualGradeBar } from "@/components/ManualGradeBar";
 
 type Step = "word" | "sentence";
 
@@ -83,7 +86,7 @@ export function T2FillWord({
 
   const [step, setStep] = useState<Step>("word");
   const [wordPassed, setWordPassed] = useState(false);
-  const [busy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [extraHint, setExtraHint] = useState(false);
   const wordPercentRef = useRef(0);
@@ -133,24 +136,10 @@ export function T2FillWord({
         expected,
         transcript: result.transcript,
         attempt,
+        confidence: result.confidence,
       });
 
       if (!sayingSentence) {
-        const sentencePercent = fullSentence
-          ? spokenMatchPercent(fullSentence, result.transcript)
-          : 0;
-        if (sentencePercent >= 60) {
-          finishQuestion(
-            scoreFromPercent({
-              question,
-              percent: sentencePercent,
-              transcript: result.transcript,
-              attempt,
-            }),
-            result.transcript,
-          );
-          return;
-        }
         if (!outcome.passed && attempt < 3) {
           playRetry();
           setExtraHint(true);
@@ -164,7 +153,7 @@ export function T2FillWord({
           return;
         }
         wordPercentRef.current = outcome.matchPercent ?? 0;
-        setWordPassed(true);
+        setWordPassed(outcome.passed);
         setStep("sentence");
         setStatus(
           outcome.passed
@@ -175,14 +164,18 @@ export function T2FillWord({
         return;
       }
 
-      const blended = Math.round(
-        ((wordPercentRef.current || 0) + (outcome.matchPercent ?? 0)) / 2,
-      );
+      const wordPct = wordPercentRef.current || 0;
+      const sentencePct = outcome.matchPercent ?? 0;
+      // Both parts must clear the bar for a genuine pass; blend for display.
+      const blended = Math.round((wordPct + sentencePct) / 2);
+      const bothOk =
+        wordPct >= AUTO_PASS_PERCENT && sentencePct >= AUTO_PASS_PERCENT;
       const combined = scoreFromPercent({
         question,
-        percent: blended,
+        percent: bothOk ? Math.max(blended, AUTO_PASS_PERCENT) : blended,
         transcript: result.transcript,
         attempt,
+        confidence: result.confidence,
       });
       if (!combined.passed && attempt < 3) {
         playRetry();
@@ -308,20 +301,26 @@ export function T2FillWord({
                 className={`mt-2 ${listening ? "sq-listen-hide" : ""}`}
                 disabled={busy}
                 onListenWord={() => {
+                  setBusy(true);
                   void playSample(question.id, answer, {
                     rate: 1,
                     locale: practiceLocale,
-                  }).catch(() => setStatus("Không phát được — thử lại."));
+                  })
+                    .catch(() => setStatus("Không phát được — thử lại."))
+                    .finally(() => setBusy(false));
                 }}
                 onListenSentence={
                   fullSentence
                     ? () => {
+                        setBusy(true);
                         void playText(fullSentence, {
                           rate: 0.95,
                           locale: practiceLocale,
-                        }).catch(() =>
-                          setStatus("Không phát được câu — thử lại."),
-                        );
+                        })
+                          .catch(() =>
+                            setStatus("Không phát được câu — thử lại."),
+                          )
+                          .finally(() => setBusy(false));
                       }
                     : undefined
                 }
@@ -469,6 +468,31 @@ export function T2FillWord({
                     Lượt {attempt}/3 · {step === "word" ? "Từ" : "Câu"}
                   </>
                 )
+        }
+      />
+
+      <ManualGradeBar
+        emphasize={speech.forceManual}
+        disabled={busy}
+        onPass={() =>
+          finishQuestion(
+            manualPass({
+              question,
+              attempt,
+              heardText: speech.heardText,
+            }),
+            speech.heardText,
+          )
+        }
+        onFail={() =>
+          finishQuestion(
+            manualFail({
+              question,
+              attempt,
+              heardText: speech.heardText,
+            }),
+            speech.heardText,
+          )
         }
       />
     </div>

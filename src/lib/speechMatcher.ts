@@ -230,25 +230,31 @@ export function matchesTargetWord(
 
     const short = isShortSpeechTarget(expected);
     if (short) {
-      if (heard.includes(want) || want.includes(heard)) return true;
-      return stringSimilarity(heard, want) >= 0.72;
+      if (heard === want) return true;
+      // Only accept substring if coverage is high (avoids 1-char false pass).
+      if (heard.includes(want) && want.length / heard.length >= 0.7) return true;
+      if (want.includes(heard) && heard.length / want.length >= 0.85) return true;
+      return stringSimilarity(heard, want) >= 0.84;
     }
 
     // Long target: require substantial coverage, not a tiny substring.
     if (heard.includes(want)) return true;
-    if (want.includes(heard) && heard.length / want.length >= 0.78) {
+    if (want.includes(heard) && heard.length / want.length >= 0.85) {
       return true;
     }
-    return stringSimilarity(heard, want) >= 0.82;
+    return stringSimilarity(heard, want) >= 0.88;
   }
 
   const parts = speechTokens(transcript);
   if (parts.includes(want)) return true;
   if (parts.join("") === want.replace(/\s+/g, "")) return true;
+  // Prefer the closest single token — don't pass on a weak cousin word.
+  let bestTok = 0;
   for (const p of parts) {
-    if (stringSimilarity(p, want) >= 0.82) return true;
+    bestTok = Math.max(bestTok, stringSimilarity(p, want));
   }
-  return stringSimilarity(transcript, expected) >= 0.78;
+  if (bestTok >= 0.9) return true;
+  return stringSimilarity(transcript, expected) >= 0.86;
 }
 
 /** Sentence overlap using token hits + WER blend. */
@@ -265,17 +271,18 @@ export function sentenceMatchScore(
       hit += 1;
       continue;
     }
-    // soft match near tokens
+    // soft match near tokens (stricter — avoid false credit)
     for (const h of b) {
-      if (stringSimilarity(t, h) >= 0.85) {
-        hit += 0.85;
+      if (stringSimilarity(t, h) >= 0.9) {
+        hit += 0.8;
         break;
       }
     }
   }
   const overlap = hit / a.length;
   const werScore = wordSimilarity(expected, transcript);
-  return overlap * 0.55 + werScore * 0.45;
+  // Weight WER more so missing half the sentence cannot pass easily.
+  return overlap * 0.45 + werScore * 0.55;
 }
 
 /**
@@ -308,7 +315,8 @@ export function pickBestTranscript(
         ? 1
         : stringSimilarity(c.transcript, expected)
       : sentenceMatchScore(expected, c.transcript);
-    const score = percent * 0.88 + (c.confidence > 0 ? c.confidence : 0.35) * 0.12;
+    // Missing confidence contributes 0 — never invent a phantom bonus.
+    const score = percent * 0.9 + (c.confidence > 0 ? c.confidence : 0) * 0.1;
     if (score > bestScore) {
       bestScore = score;
       best = c;

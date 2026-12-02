@@ -13,25 +13,47 @@ import {
 } from "@/lib/speechMatcher";
 import { starsFromRatio } from "@/lib/scoring";
 
-/** Ngưỡng để qua câu. Dưới mức này được nói lại. */
-export const AUTO_PASS_PERCENT = 60;
+/** Ngưỡng qua câu — đủ chắc để confetti / celebrate. */
+export const AUTO_PASS_PERCENT = 78;
+/** Gần đúng: động viên, không tung hoa. */
+export const NEAR_MISS_PERCENT = 55;
 /** Tổng số lần được nói một câu, kể cả lần đầu. */
 export const MAX_SPEAK_ATTEMPTS = 3;
 
-export const ROUND1_CONFIDENCE = 0.6;
-export const ROUND2_CONFIDENCE = 0.7;
-export const ROUND3_SENTENCE_RATIO = 0.7;
+export const ROUND1_CONFIDENCE = 0.55;
+export const ROUND2_CONFIDENCE = 0.6;
+export const ROUND3_SENTENCE_RATIO = 0.75;
 /** Long-sentence shadowing uses the same overlap bar as a full sentence. */
-export const SHADOW_SENTENCE_RATIO = 0.7;
+export const SHADOW_SENTENCE_RATIO = 0.75;
+
+export type MatchQuality = "correct" | "near_miss" | "uncertain" | "wrong";
 
 /**
  * Browsers often report confidence 0 when they have no score at all.
- * A missing score must not fail a correct transcript, and must not be
- * treated as a measured pass either — the transcript check still applies.
+ * Missing score must not fail a strong transcript, but low measured
+ * confidence should block borderline passes.
  */
-export function confidenceAllows(confidence: number, threshold: number): boolean {
+export function confidenceAllows(
+  confidence: number,
+  threshold: number,
+): boolean {
   if (!(confidence > 0)) return true;
   return confidence >= threshold;
+}
+
+export function matchQuality(
+  matchPercent: number,
+  confidence = 0,
+): MatchQuality {
+  if (matchPercent >= AUTO_PASS_PERCENT) {
+    if (confidence > 0 && confidence < 0.35 && matchPercent < 90) {
+      return "uncertain";
+    }
+    return "correct";
+  }
+  if (matchPercent >= NEAR_MISS_PERCENT) return "near_miss";
+  if (confidence > 0 && confidence < 0.4) return "uncertain";
+  return "wrong";
 }
 
 export type AttemptNumber = 1 | 2 | 3;
@@ -59,6 +81,8 @@ export type ScoreOutcome = {
   fluencyWpm?: number;
   /** 0–100, độ khớp lời nói với câu mẫu. */
   matchPercent?: number;
+  asrConfidence?: number;
+  matchQuality?: MatchQuality;
   expressionLadder?: {
     userSaid: string;
     grammarFixed: string;
@@ -90,20 +114,31 @@ export function lyonScoreLine(
   percent: number,
   attempt: AttemptNumber,
   passed: boolean,
+  quality: MatchQuality = passed ? "correct" : "wrong",
 ): string {
-  if (percent >= 90) {
-    return `Đúng ${percent}%! Lyon muốn nhảy tưng tưng đến rụng bờm.`;
+  if (quality === "correct" && percent >= 92) {
+    return `Xuất sắc ${percent}%! Lyon muốn nhảy tưng tưng đến rụng bờm.`;
   }
-  if (passed) {
-    return `Lyon chấm ${percent}% — ngon lành, qua câu tiếp thôi!`;
+  if (quality === "correct") {
+    return `Lyon chấm ${percent}% — chuẩn rồi, qua câu tiếp thôi!`;
+  }
+  if (quality === "near_miss") {
+    return attempt < MAX_SPEAK_ATTEMPTS
+      ? `Suýt rồi — ${percent}%. Nghe Lyon rồi nói rõ hơn một nhịp nhé!`
+      : `${percent}% — gần lắm rồi, Lyon ghi sổ và mình sang câu khác.`;
+  }
+  if (quality === "uncertain") {
+    return attempt < MAX_SPEAK_ATTEMPTS
+      ? `Lyon chưa nghe rõ (${percent}%). Nói gần mic, chậm và rõ hơn nhé!`
+      : `Lyon chưa chắc bạn nói gì. Mình sang câu khác, lần sau nói rõ hơn nhé.`;
   }
   if (attempt < MAX_SPEAK_ATTEMPTS) {
     const left = MAX_SPEAK_ATTEMPTS - attempt;
     return left === 1
-      ? `Mới ${percent}% thôi. Còn một lượt cuối, nghe Lyon rồi nói lại nhé!`
+      ? `Mới ${percent}% thôi. Còn một lượt cuối — nghe Lyon rồi nói lại!`
       : `Mới ${percent}% thôi. Còn ${left} lượt, nghe Lyon rồi nói lại nhé!`;
   }
-  return `${percent}% — Lyon ghi sổ câu này, mình sang câu khác.`;
+  return `${percent}% — chưa khớp. Lyon ghi sổ câu này, mình sang câu khác.`;
 }
 
 function pointsFromPercent(
@@ -117,19 +152,39 @@ function pointsFromPercent(
   return { rawScore, score, stars, passed };
 }
 
+/** Apply ASR confidence: low confidence softens borderline passes. */
+export function applyConfidenceGate(
+  percent: number,
+  confidence: number,
+): number {
+  if (!(confidence > 0)) return percent;
+  if (confidence >= 0.55) return percent;
+  if (confidence < 0.35) {
+    // Very unsure ASR — pull score down unless already near-perfect
+    if (percent >= 95) return percent;
+    return Math.round(percent * (0.55 + confidence * 0.6));
+  }
+  // 0.35–0.55: mild penalty under 90%
+  if (percent >= 90) return percent;
+  return Math.round(percent * (0.75 + confidence * 0.35));
+}
+
 /** Chấm ngay theo % khớp. Đủ ngưỡng thì qua; chưa đủ thì làm lại. */
 export function scoreSpokenAttempt(params: {
   question: Question;
   expected: string;
   transcript: string;
   attempt: AttemptNumber;
+  confidence?: number;
 }): ScoreOutcome {
-  const percent = spokenMatchPercent(params.expected, params.transcript);
+  const rawPercent = spokenMatchPercent(params.expected, params.transcript);
+  const percent = applyConfidenceGate(rawPercent, params.confidence ?? 0);
   return scoreFromPercent({
     question: params.question,
     percent,
     transcript: params.transcript,
     attempt: params.attempt,
+    confidence: params.confidence,
   });
 }
 
@@ -139,6 +194,7 @@ export function scoreFromPercent(params: {
   percent: number;
   transcript: string;
   attempt: AttemptNumber;
+  confidence?: number;
 }): ScoreOutcome {
   const percent = Math.max(0, Math.min(100, Math.round(params.percent)));
   const maxScore = params.question.points;
@@ -147,17 +203,38 @@ export function scoreFromPercent(params: {
     percent,
     params.attempt,
   );
+  const quality = matchQuality(percent, params.confidence ?? 0);
+  const reallyPassed = passed && quality === "correct";
   return {
-    passed,
-    rawScore,
+    passed: reallyPassed,
+    rawScore: reallyPassed ? rawScore : Math.min(rawScore, Math.round(maxScore * 0.45)),
     maxScore,
-    score,
-    stars,
+    score: reallyPassed
+      ? score
+      : quality === "near_miss"
+        ? Math.round(score * 0.35)
+        : 0,
+    stars: reallyPassed ? stars : quality === "near_miss" ? 1 : 0,
     matchPercent: percent,
+    asrConfidence: params.confidence,
+    matchQuality: quality,
     heardText: params.transcript || "—",
-    feedback: lyonScoreLine(percent, params.attempt, passed),
-    detail: `Khớp ${percent}%`,
+    feedback: lyonScoreLine(percent, params.attempt, reallyPassed, quality),
+    detail: `Khớp ${percent}% · ${qualityLabelVi(quality)}`,
   };
+}
+
+export function qualityLabelVi(quality: MatchQuality): string {
+  switch (quality) {
+    case "correct":
+      return "Chuẩn";
+    case "near_miss":
+      return "Gần đúng";
+    case "uncertain":
+      return "Chưa rõ";
+    default:
+      return "Chưa khớp";
+  }
 }
 
 function applyAttemptMultiplier(
@@ -168,8 +245,7 @@ function applyAttemptMultiplier(
   if (rawScore <= 0) {
     return { score: 0, stars: 0 };
   }
-  const score =
-    attempt === 1 ? rawScore : Math.round(rawScore * 0.5);
+  const score = attempt === 1 ? rawScore : Math.round(rawScore * 0.5);
   return { score, stars: starsFromRatio(score / maxScore) };
 }
 
@@ -181,8 +257,13 @@ export function scoreRound1or2(params: {
 }): ScoreOutcome {
   const { question, transcript, confidence, attempt } = params;
   const expected = question.word ?? "";
-  void confidence;
-  return scoreSpokenAttempt({ question, expected, transcript, attempt });
+  return scoreSpokenAttempt({
+    question,
+    expected,
+    transcript,
+    attempt,
+    confidence,
+  });
 }
 
 export function scoreShadowing(params: {
@@ -192,12 +273,12 @@ export function scoreShadowing(params: {
   confidence: number;
   attempt: AttemptNumber;
 }): ScoreOutcome {
-  void params.confidence;
   return scoreSpokenAttempt({
     question: params.question,
     expected: params.expected,
     transcript: params.transcript,
     attempt: params.attempt,
+    confidence: params.confidence,
   });
 }
 
@@ -234,35 +315,45 @@ export function finalizeRound3(params: {
   wordPassed: boolean;
   sentencePassed: boolean;
   heardText: string;
+  wordPercent?: number;
+  sentencePercent?: number;
 }): ScoreOutcome {
   const maxScore = params.question.points; // 30
   const wordPts = params.wordPassed ? 15 : 0;
   const sentencePts = params.sentencePassed ? 15 : 0;
   const rawScore = wordPts + sentencePts;
-  const passed = rawScore > 0;
+  const passed = wordPts > 0 && sentencePts > 0;
   const { score, stars } = applyAttemptMultiplier(
     rawScore,
     maxScore,
     params.attempt,
   );
+  const matchPercent = Math.round(
+    (((params.wordPercent ?? (params.wordPassed ? 100 : 0)) +
+      (params.sentencePercent ?? (params.sentencePassed ? 100 : 0))) /
+      2),
+  );
+  const quality = matchQuality(matchPercent);
 
   let feedback: string;
-  if (rawScore === maxScore) {
-    feedback = `Yes! The word is ${params.question.answer}.`;
+  if (passed) {
+    feedback = `Đúng rồi! Từ khóa là “${params.question.answer}”.`;
   } else if (rawScore > 0) {
-    feedback = "Good try — partial credit.";
+    feedback = "Gần rồi — Lyon ghi điểm một phần. Lần sau đọc đủ từ và câu nhé.";
   } else if (params.attempt === 1) {
-    feedback = "Not quite. Think about the clue.";
+    feedback = "Chưa khớp. Đọc gợi ý chậm rồi thử lại.";
   } else {
-    feedback = `The word is ${params.question.answer}.`;
+    feedback = `Đáp án là “${params.question.answer}”. Mình sang câu khác.`;
   }
 
   return {
     passed,
     rawScore,
     maxScore,
-    score,
-    stars,
+    score: passed ? score : rawScore > 0 ? Math.round(score * 0.4) : 0,
+    stars: passed ? stars : rawScore > 0 ? 1 : 0,
+    matchPercent,
+    matchQuality: passed ? "correct" : rawScore > 0 ? "near_miss" : quality,
     heardText: params.heardText,
     feedback,
     detail: `Từ: ${wordPts}/15 · Câu: ${sentencePts}/15`,
@@ -286,11 +377,13 @@ export function manualPass(params: {
     maxScore,
     score,
     stars,
+    matchPercent: 100,
+    matchQuality: "correct",
     heardText: params.heardText ?? "(tự chấm: Đạt)",
     feedback:
       params.question.round === 2
-        ? "Roar-some pronunciation!"
-        : "Great job!",
+        ? "Phát âm ổn! Lyon tự hào lắm."
+        : "Giỏi lắm — Lyon ghi Đạt!",
   };
 }
 
@@ -305,19 +398,22 @@ export function manualFail(params: {
     maxScore: params.question.points,
     score: 0,
     stars: 0,
+    matchPercent: 0,
+    matchQuality: "wrong",
     heardText: params.heardText ?? "(tự chấm: Chưa đạt)",
     feedback:
       params.attempt === 1
-        ? "Almost! Listen again."
-        : "Not quite. Here’s the model again.",
+        ? "Chưa đạt — nghe Lyon rồi thử lại nhé!"
+        : "Chưa khớp. Lyon đọc mẫu một lần nữa.",
   };
 }
 
-/** Round 4 step 3: match corrected sentence. Always ≥ 5 for trying. */
+/** Round 4 step 3: match corrected sentence. Low ratio = 0 (no pity points). */
 export function scoreRound4Step3(ratio: number): number {
-  if (ratio >= 0.8) return 15;
-  if (ratio >= 0.6) return 10;
-  return 5;
+  if (ratio >= 0.85) return 15;
+  if (ratio >= 0.7) return 10;
+  if (ratio >= 0.55) return 5;
+  return 0;
 }
 
 export function finalizeRound4(params: {
@@ -336,12 +432,17 @@ export function finalizeRound4(params: {
   const step1 = Math.max(0, Math.min(25, Math.round(params.step1Score)));
   const step3 = Math.max(0, Math.min(15, Math.round(params.step3Score)));
   const score = step1 + step3;
+  const matchPercent = Math.round((score / maxScore) * 100);
+  const passed = step1 >= 12 && step3 >= 5;
+  const quality = matchQuality(matchPercent);
   return {
-    passed: score > 0,
+    passed,
     rawScore: score,
     maxScore,
     score,
     stars: starsFromRatio(score / maxScore),
+    matchPercent,
+    matchQuality: passed ? "correct" : quality === "near_miss" ? "near_miss" : "wrong",
     heardText: params.heardText,
     feedback: params.feedback,
     detail: `Trả lời: ${step1}/25 · Phát âm lại: ${step3}/15`,
