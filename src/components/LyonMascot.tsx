@@ -7,7 +7,7 @@ import type { LyonMood } from "@/types/game";
 
 export type LyonState = LyonMood;
 
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "lg" | "xl";
 
 type Props = {
   state: LyonState;
@@ -24,6 +24,8 @@ const FRAME: Record<Size, { width: string; height: string }> = {
   sm: { width: "3.15rem", height: "4.55rem" },
   md: { width: "4.7rem", height: "6.15rem" },
   lg: { width: "6rem", height: "8.4rem" },
+  /** Desktop M0 hero — 2× md */
+  xl: { width: "9.4rem", height: "12.3rem" },
 };
 
 const AURA: Record<LyonState, string> = {

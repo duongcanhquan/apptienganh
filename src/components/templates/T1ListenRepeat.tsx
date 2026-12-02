@@ -400,9 +400,13 @@ export function T1ListenRepeat({
     await playWordModel(rate);
   };
 
+  const listening = speech.listening;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 px-2 pt-1 md:px-2.5">
+    <div
+      className={`flex min-h-0 flex-1 flex-col overflow-hidden ${listening ? "sq-listen-mode" : ""}`}
+    >
+      <div className="sq-listen-hide shrink-0 px-2 pt-1 md:px-2.5">
         <PowerUpBar
           slowMo={powerUps.slowMo}
           tip={powerUps.tip}
@@ -428,7 +432,7 @@ export function T1ListenRepeat({
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
-              message={lyon?.message}
+              message={listening ? undefined : lyon?.message}
               size="sm"
               audioLevel={lyon?.audioLevel}
               fever={lyon?.fever}
@@ -437,7 +441,7 @@ export function T1ListenRepeat({
           <PitchWaveVisualizer
             parts={parts}
             stressIndex={stressIdx}
-            listening={speech.listening}
+            listening={listening}
             audioLevel={lyon?.audioLevel}
             className="sq-mobile-aside-meter sq-desktop-hide-short mt-1 w-full shrink-0"
           />
@@ -461,24 +465,32 @@ export function T1ListenRepeat({
         </aside>
 
         <section className="flex min-h-0 flex-col overflow-hidden">
-          <GameCard className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden !p-4 text-center md:!p-6">
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden">
-              <p className="font-display text-[clamp(2.75rem,6vw,4.75rem)] font-extrabold leading-none tracking-tight text-[#0B1220]">
-                {word}
-              </p>
-              {question.ipa ? (
-                <p className="font-ipa mt-2 text-center text-[clamp(1.35rem,2.4vw,2rem)] font-semibold leading-tight text-[#1E4FA3]">
-                  {question.ipa}
+          <GameCard className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden !p-3 text-center md:!p-6">
+            <div
+              className={`flex min-h-0 flex-1 flex-col items-center overflow-hidden md:justify-center md:overflow-hidden ${
+                listening ? "sq-listen-scroll" : "justify-center"
+              }`}
+            >
+              <div
+                className={`w-full ${listening ? "sq-listen-prompt sq-listen-prompt-fade" : ""}`}
+              >
+                <p className="font-display text-[clamp(2.25rem,7vw,4.75rem)] font-extrabold leading-none tracking-tight text-[#0B1220]">
+                  {word}
                 </p>
-              ) : null}
-              {question.meaning ? (
-                <p className="sq-ui mt-2 text-center text-lg font-bold text-[#334155] md:text-xl">
-                  {question.meaning}
-                </p>
-              ) : null}
+                {question.ipa ? (
+                  <p className="font-ipa mt-1.5 text-center text-[clamp(1.15rem,2.4vw,2rem)] font-semibold leading-tight text-[#1E4FA3] md:mt-2">
+                    {question.ipa}
+                  </p>
+                ) : null}
+                {question.meaning && !listening ? (
+                  <p className="sq-ui mt-2 text-center text-lg font-bold text-[#334155] md:text-xl">
+                    {question.meaning}
+                  </p>
+                ) : null}
+              </div>
 
               <SampleListenBar
-                className="mt-2"
+                className={`mt-2 ${listening ? "sq-listen-hide" : ""}`}
                 disabled={busy}
                 onListenWord={() =>
                   void playWordModel(
@@ -497,17 +509,25 @@ export function T1ListenRepeat({
                 sentenceLabel="Nghe câu"
               />
 
-              <SyllableBubbles
-                parts={parts}
-                stressIndex={stressIdx}
-                magnifyStress={boons.stressLens || isRound2}
-                errorIndex={holdIt ? stressIdx : null}
-                karaoke={isRound2}
-              />
+              <div className={listening ? "sq-listen-hide" : ""}>
+                <SyllableBubbles
+                  parts={parts}
+                  stressIndex={stressIdx}
+                  magnifyStress={boons.stressLens || isRound2}
+                  errorIndex={holdIt ? stressIdx : null}
+                  karaoke={isRound2}
+                />
+              </div>
 
               {question.longSentence ? (
-                <div className="mt-4 w-full max-h-[32vh] overflow-hidden rounded-2xl bg-[#E8F1FF] px-4 py-3 text-center md:px-6">
-                  <div className="flex flex-wrap items-center justify-center gap-2">
+                <div
+                  className={`mt-3 w-full overflow-hidden rounded-2xl bg-[#E8F1FF] px-3 py-2.5 text-center md:mt-4 md:max-h-[32vh] md:px-6 md:py-3 ${
+                    listening ? "max-h-none" : "max-h-[28vh]"
+                  }`}
+                >
+                  <div
+                    className={`flex flex-wrap items-center justify-center gap-2 ${listening ? "sq-listen-hide" : ""}`}
+                  >
                     <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1E4FA3]">
                       <BookOpen className="h-4 w-4" aria-hidden />
                       Câu mẫu
@@ -552,16 +572,16 @@ export function T1ListenRepeat({
                     <LivePromptHighlight
                       text={question.longSentence}
                       heard={speech.heardText}
-                      className="mt-2 text-center text-lg font-semibold leading-relaxed text-[#0B1220] md:text-xl"
+                      className="mt-2 text-center text-base font-semibold leading-relaxed text-[#0B1220] md:text-xl"
                     />
                   )}
-                  {question.longSentenceVi ? (
+                  {question.longSentenceVi && !listening ? (
                     <p className="sq-ui mt-2 text-center text-base font-semibold text-[#475569]">
                       {question.longSentenceVi}
                     </p>
                   ) : null}
                 </div>
-              ) : (
+              ) : listening ? null : (
                 <LivePromptHighlight
                   text={word}
                   heard={speech.heardText}
@@ -569,7 +589,7 @@ export function T1ListenRepeat({
                 />
               )}
 
-              {showTip ? (
+              {showTip && !listening ? (
                 <div className="mt-2">
                   <FlipTipCard
                     frontTitle="Mặt trước"
@@ -588,16 +608,16 @@ export function T1ListenRepeat({
                 </div>
               ) : null}
 
-              <div className="mt-1.5">
+              <div className="mt-1.5 max-md:hidden">
                 <HeardBanner
                   text={speech.heardText}
                   confidence={
                     speech.finalTranscript ? speech.confidence : null
                   }
-                  listening={speech.listening}
+                  listening={listening}
                 />
               </div>
-              {status ? (
+              {status && !listening ? (
                 <p className="mt-1 text-xs font-semibold text-[#D32F2F]">{status}</p>
               ) : null}
               {speech.error ? (
@@ -609,17 +629,21 @@ export function T1ListenRepeat({
       </div>
 
       <PlayBottomDock
-        listening={speech.listening}
+        listening={listening}
         micDisabled={busy}
         onMic={toggleMic}
+        heardText={speech.heardText}
+        confidence={speech.finalTranscript ? speech.confidence : null}
         status={
-          status ? (
-            status
-          ) : (
-            <>
-              Lượt {attempt}/3 · {longMode ? "Câu" : "Từ"}
-            </>
-          )
+          listening
+            ? undefined
+            : status
+              ? status
+              : (
+                  <>
+                    Lượt {attempt}/3 · {longMode ? "Câu" : "Từ"}
+                  </>
+                )
         }
       />
 

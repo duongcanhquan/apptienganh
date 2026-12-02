@@ -412,9 +412,13 @@ export function T3TalkRetry({
       ? evaluation?.correctedSentence || sample || ask
       : sample || ask;
 
+  const listening = speech.listening;
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 px-2.5 pt-2 md:px-3 md:pt-2.5">
+    <div
+      className={`flex min-h-0 flex-1 flex-col overflow-hidden ${listening ? "sq-listen-mode" : ""}`}
+    >
+      <div className="sq-listen-hide shrink-0 px-2.5 pt-2 md:px-3 md:pt-2.5">
         <PowerUpBar
           slowMo={powerUps.slowMo}
           tip={powerUps.tip}
@@ -440,7 +444,7 @@ export function T3TalkRetry({
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
             <LyonMascot
               state={lyon?.state ?? "idle"}
-              message={lyon?.message}
+              message={listening ? undefined : lyon?.message}
               size="sm"
               audioLevel={lyon?.audioLevel}
               fever={lyon?.fever}
@@ -458,7 +462,9 @@ export function T3TalkRetry({
             className="flex min-h-0 flex-1 flex-col overflow-hidden !p-2 text-left md:!p-2.5"
             glow="studio"
           >
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <div
+              className={`flex shrink-0 flex-wrap items-center gap-1.5 ${listening ? "sq-listen-hide" : ""}`}
+            >
               <span className="rounded-full bg-amber-300 px-2.5 py-0.5 font-display text-[10px] font-black uppercase tracking-wide text-amber-950">
                 {typeLabel}
               </span>
@@ -483,21 +489,29 @@ export function T3TalkRetry({
               ) : null}
             </div>
 
-            <div className="mt-1.5 grid min-h-0 flex-1 gap-1.5 overflow-hidden md:grid-cols-5 md:gap-2">
+            <div
+              className={`mt-1.5 grid min-h-0 flex-1 gap-1.5 overflow-hidden md:grid-cols-5 md:gap-2 ${
+                listening ? "sq-listen-scroll" : ""
+              }`}
+            >
               <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto md:col-span-3">
-                <div className="rounded-xl bg-gradient-to-br from-[#0B1220] via-[#123A7A] to-[#1E4FA3] p-2.5 text-white">
+                <div
+                  className={`rounded-xl bg-gradient-to-br from-[#0B1220] via-[#123A7A] to-[#1E4FA3] p-2.5 text-white ${
+                    listening ? "sq-listen-prompt" : ""
+                  }`}
+                >
                   <p className="font-display text-[10px] font-bold uppercase tracking-wide text-white/70">
                     Tình huống Studio
                   </p>
                   <p className="font-display mt-0.5 text-sm font-black leading-snug md:text-lg">
                     {ask}
                   </p>
-                  {question.situationVi ? (
+                  {question.situationVi && !listening ? (
                     <p className="mt-1 text-xs text-white/65">
                       {question.situationVi}
                     </p>
                   ) : null}
-                  <div className="mt-2">
+                  <div className={`mt-2 ${listening ? "sq-listen-hide" : ""}`}>
                     <button
                       type="button"
                       disabled={busy}
@@ -517,7 +531,7 @@ export function T3TalkRetry({
                   </div>
                 </div>
 
-                <div>
+                <div className={listening ? "sq-listen-hide" : ""}>
                   <p className="font-display text-[10px] font-bold uppercase tracking-wide text-brand">
                     Keywords
                   </p>
@@ -568,7 +582,7 @@ export function T3TalkRetry({
                   ) : null}
                 </div>
 
-                {step === 1 ? (
+                {step === 1 && !listening ? (
                   <div className="rounded-xl bg-slate-50 p-2.5">
                     <p className="sq-ui inline-flex items-center gap-1.5 text-sm font-extrabold text-brand">
                       <MessageCircle className="h-4 w-4" aria-hidden />
@@ -643,11 +657,15 @@ export function T3TalkRetry({
                 ) : null}
               </div>
 
-              <div className="flex min-h-0 flex-col items-center justify-center gap-1 md:col-span-2">
+              <div
+                className={`flex min-h-0 flex-col items-center justify-center gap-1 md:col-span-2 ${
+                  listening ? "max-md:hidden" : ""
+                }`}
+              >
                 <StudioCameraHud
                   ref={videoRef}
-                  recording={step === 1 && speech.listening}
-                  listening={speech.listening}
+                  recording={step === 1 && listening}
+                  listening={listening}
                   wpm={wpm}
                   size="md"
                 />
@@ -657,7 +675,7 @@ export function T3TalkRetry({
                   </p>
                 ) : (
                   <p className="text-center text-[10px] text-ink-muted">
-                    {speech.listening
+                    {listening
                       ? "● REC · Studio HUD"
                       : "Camera HUD · WPM realtime"}
                   </p>
@@ -665,13 +683,13 @@ export function T3TalkRetry({
               </div>
             </div>
 
-            <div className="mt-auto shrink-0 space-y-1 pt-2">
+            <div className="mt-auto shrink-0 space-y-1 pt-2 max-md:hidden">
               <HeardBanner
                 text={speech.heardText}
                 confidence={speech.finalTranscript ? speech.confidence : null}
-                listening={speech.listening}
+                listening={listening}
               />
-              {status ? (
+              {status && !listening ? (
                 <p className="text-center text-xs font-semibold text-brand">
                   {status}
                 </p>
@@ -680,23 +698,32 @@ export function T3TalkRetry({
                 <p className="text-center text-xs text-accent">{speech.error}</p>
               ) : null}
             </div>
+            {speech.error ? (
+              <p className="mt-1 text-center text-xs text-accent md:hidden">
+                {speech.error}
+              </p>
+            ) : null}
           </GameCard>
         </section>
       </div>
 
       <PlayBottomDock
-        listening={speech.listening}
+        listening={listening}
         micDisabled={busy || step === 2}
         onMic={() => void toggleMic()}
+        heardText={speech.heardText}
+        confidence={speech.finalTranscript ? speech.confidence : null}
         status={
-          status ? (
-            status
-          ) : (
-            <>
-              Bước {step}/3
-              {step === 3 ? ` · Lần ${step3Attempt}/3` : ""}
-            </>
-          )
+          listening
+            ? undefined
+            : status
+              ? status
+              : (
+                  <>
+                    Bước {step}/3
+                    {step === 3 ? ` · Lần ${step3Attempt}/3` : ""}
+                  </>
+                )
         }
       />
 
